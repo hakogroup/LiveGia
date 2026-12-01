@@ -1,10 +1,37 @@
 # Giá Vàng & Bạc Trực Tuyến
 
-Trang web xem giá vàng (XAU/USD) và bạc (XAG/USD) thế giới theo thời gian thực: biểu đồ 12 khung thời gian, chỉ báo kỹ thuật, cảnh báo, dự báo, quy đổi VND, chatbot đọc tiếng Việt, chế độ TV và cài được như app.
+Trang xem giá vàng (XAU/USD), bạc (XAG/USD) theo thời gian thực: biểu đồ nến kiểu TradingView (12 khung, có khối lượng), chỉ báo kỹ thuật, cảnh báo, dự báo, quy đổi VND, giá vàng trong nước (SJC/PNJ), chatbot đọc tiếng Việt, chế độ TV, cài như app.
 
-Sau khi làm theo hướng dẫn này, trang web chạy trên mạng 24/7. **Bạn không cần mở máy tính.** Giá tự cập nhật mỗi khi có người mở trang.
+## CÁCH NHANH NHẤT: web tĩnh, không cần máy chủ, không cần mở máy tính
+
+Trang tự lấy dữ liệu **trực tiếp từ trình duyệt** (nến + khối lượng từ Binance, giá từ gold-api, giá trong nước từ PNJ). Vì không có máy chủ nên **không bao giờ báo lỗi server, không bao giờ "ngủ"**: mở link là tự tải. Chỉ cần đưa file lên một nơi lưu web miễn phí:
+
+**GitHub Pages (khuyên dùng)**
+1. Vào https://github.com, đăng nhập, bấm **+ → New repository**, đặt tên `vang-bac-live`, chọn **Public**, bấm **Create repository**.
+2. Bấm **uploading an existing file**, giải nén file zip rồi kéo thả TẤT CẢ file vào (kể cả file `.nojekyll`), bấm **Commit changes**.
+3. Vào **Settings → Pages**. Ở mục **Build and deployment**, **Source** chọn **Deploy from a branch**, **Branch** chọn `main` và thư mục `/ (root)`, bấm **Save**.
+4. Chờ 1 đến 2 phút, tải lại trang Settings → Pages sẽ hiện link dạng `https://TÊN-BẠN.github.io/vang-bac-live/`. Mở link là xong, dùng được trên điện thoại, máy tính, TV (thêm `#tv` sau link).
+
+Cách khác cũng miễn phí và không ngủ: **Cloudflare Pages** hoặc **Netlify** (kéo thả thư mục vào trang Netlify Drop).
+
+Thử nhanh không cần đưa lên mạng: bấm đúp `index.html` cũng chạy được.
+
+**Khác biệt so với chế độ có máy chủ (mục bên dưới):** chế độ tĩnh lấy giá từ gold-api/Binance (giá hợp đồng vàng/bạc 24/7 của Binance, sát giá giao ngay), không có nguồn Kitco/Swissquote và không có lịch sử 5 năm của Yahoo nên một số ô như "Thay đổi 1 năm / 5 năm" có thể hiện "—". Nến 30 giây được gom từ lúc bạn mở trang. Lịch sử giá trong nước được ghi ngay trên trình duyệt của bạn.
 
 ---
+
+## Chatbot đọc tiếng Việt
+
+- Bot đọc số thành chữ ("ba nghìn sáu trăm năm mươi tư phẩy bảy mươi sáu") và đọc thuật ngữ (RSI, MACD, SJC...) tự nhiên.
+- Tự chọn giọng Việt tốt nhất có trên máy (Edge: HoaiMy/NamMinh; macOS/iPhone: Linh; Android: Google). Có ô chọn giọng dưới khung chat.
+- Máy không có giọng Việt: bot tự dùng **giọng Google tiếng Việt** (cần mạng), không còn im lặng.
+- Trình duyệt chỉ cho đọc sau khi bạn chạm vào trang một lần. Nút 🔊 bật/tắt.
+
+---
+
+# Chế độ có máy chủ (nâng cao, không bắt buộc)
+
+Dùng khi muốn thêm nguồn giá Kitco/Swissquote và lịch sử dài của Yahoo. Máy chủ ưu tiên Binance cho nến ngắn (có khối lượng), Yahoo cho nến dài, và **tự đổi nguồn khi một bên lỗi**. Nếu máy chủ tắt, trang tự chuyển sang lấy trực tiếp như trên, không báo lỗi.
 
 ## 1. Trong thư mục có gì
 
@@ -13,6 +40,7 @@ Sau khi làm theo hướng dẫn này, trang web chạy trên mạng 24/7. **B�
 | `server.js` | Máy chủ: lấy giá từ internet, tính nến, trả dữ liệu cho trang web |
 | `vn.js` | Đọc và chuẩn hoá giá vàng trong nước (PNJ, gồm dòng vàng miếng SJC). Dùng chung cho máy chủ và trình duyệt |
 | `index.html` | Giao diện trang web |
+| `feed.js` | Lấy nến, khối lượng, giá từ Binance/gold-api (dùng chung cho máy chủ và trình duyệt) |
 | `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png` | Giúp cài như app và mở nhanh |
 | `package.json`, `render.yaml` | Khai báo để Render chạy được |
 | `start.bat`, `start.command` | Chỉ để chạy thử trên máy tính (không cần khi đưa lên web) |
