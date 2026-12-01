@@ -13,7 +13,7 @@ const cache={},ticks={XAU:[],XAG:[]},live={};
 const off={XAU:0,XAG:0},offT={XAU:0,XAG:0};
 const SH=s=>(off[s]&&Date.now()-offT[s]<10*60e3)?off[s]:0;
 const shiftRows=(s,rows)=>{const o=SH(s);return o?rows.map(r=>[r[0],r[1]==null?r[1]:r[1]+o,r[2]==null?r[2]:r[2]+o,r[3]==null?r[3]:r[3]+o,r[4]+o,r[5]]):rows};
-const wgPrev=()=>(typeof wg!=='undefined'&&wg.prev&&Date.now()-wg.tOk<5*60e3)?wg.prev:null; // giá đóng cửa hôm trước theo Webgia
+const wgPrev=()=>(typeof tv!=='undefined'&&tv.prev.XAU&&Date.now()-tv.t<5*60e3)?tv.prev.XAU:(typeof wg!=='undefined'&&wg.prev&&Date.now()-wg.tOk<5*60e3)?wg.prev:null; // giá đóng cửa hôm trước theo Webgia
 const UA={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36','Accept':'application/json'};
 const inflight={};
 async function yahoo(s,i,r){const k=s+i+r,c=cache[k];if(c&&Date.now()-c.t<60000)return c.d;if(inflight[k])return inflight[k];
@@ -74,14 +74,35 @@ function note(s,name,p,t){const o=SRCS[s][name],T=t||Date.now(),same=o&&o.p===p;
 const logOnce=(k,e)=>{if(Date.now()-(errT[k]||0)>30000){errT[k]=Date.now();console.log(k+' lỗi:',e&&e.message||e)}};
 async function grab(s,name,fn){const k=s+name;if(busy[k])return;busy[k]=1;try{note(s,name,await fn(s));choose(s)}catch(e){logOnce(name+' '+s,e)}finally{busy[k]=0}}
 async function grabWg(){if(busy.wg)return;busy.wg=1;const b0=wg.tOk;try{await qWebgia();if(wg.tOk!==b0){note('XAU','Webgia (Kitco)',wg.p,wg.tOk);choose('XAU')}}catch(e){logOnce('Webgia (Kitco) XAU',e)}finally{busy.wg=0}}
-const pollFast=()=>{for(const s of Object.keys(SYM))grab(s,'Swissquote',qSwiss);grabWg()};
+// ===== TradingView FX_IDC XAUUSD/XAGUSD: ĐÚNG nguồn của khung giá trên Webgia, đẩy từng tick qua WebSocket (không quét HTML nữa vì trang HTML bị cache nên giá đứng im rồi nhảy) =====
+const tv={t:0,prev:{},lp:{},bid:{},ask:{},err:null,on:false},TVSYM={'FX_IDC:XAUUSD':'XAU','FX_IDC:XAGUSD':'XAG'};
+let WSK=null,WSLIB=false;try{WSK=require('ws');WSLIB=true}catch(e){WSK=typeof WebSocket==='function'?WebSocket:null}
+let tvTry=0;
+function tvStart(){if(!WSK||process.env.TV_OFF){tv.err='thiếu thư viện ws: chạy npm install';return}
+ let ws,last=Date.now(),dead=false;const sid='qs_'+Math.random().toString(36).slice(2,14);
+ const fr=m=>'~m~'+m.length+'~m~'+m,tx=(m,p)=>{try{ws.send(fr(JSON.stringify({m,p})))}catch(e){}};
+ const retry=()=>{if(dead)return;dead=true;tv.on=false;try{ws.close()}catch(e){}setTimeout(tvStart,Math.min(15000,1000*Math.pow(2,Math.min(tvTry++,4))))};
+ try{ws=WSLIB?new WSK((process.env.TV_URL||'wss://data.tradingview.com/socket.io/websocket?from=symbols%2FXAUUSD%2F'),{headers:{'Origin':'https://www.tradingview.com','User-Agent':UA['User-Agent']}}):new WSK(process.env.TV_URL||'wss://data.tradingview.com/socket.io/websocket')}catch(e){tv.err=e.message;return setTimeout(tvStart,5000)}
+ ws.addEventListener('open',()=>{tvTry=0;tv.on=true;tv.err=null;last=Date.now();tx('set_auth_token',['unauthorized_user_token']);tx('quote_create_session',[sid]);
+  tx('quote_set_fields',[sid,'lp','bid','ask','prev_close_price','lp_time','ch','chp']);Object.keys(TVSYM).forEach(k=>tx('quote_add_symbols',[sid,k]))});
+ ws.addEventListener('message',ev=>{last=Date.now();const raw=String(ev.data);
+  for(const part of raw.split(/~m~\d+~m~/)){if(!part)continue;
+   if(/^~h~\d+$/.test(part)){try{ws.send(fr(part))}catch(e){}continue}
+   let j;try{j=JSON.parse(part)}catch(e){continue}
+   if(j&&j.m==='qsd'&&j.p&&j.p[1]&&j.p[1].v){const s=TVSYM[j.p[1].n],v=j.p[1].v;if(!s)continue;
+    if(v.prev_close_price>0)tv.prev[s]=v.prev_close_price;if(v.bid>0)tv.bid[s]=v.bid;if(v.ask>0)tv.ask[s]=v.ask;
+    if(v.lp>0){tv.lp[s]=v.lp;tv.t=Date.now();note(s,'TradingView FX_IDC',v.lp);choose(s)}}}});
+ ws.addEventListener('close',retry);ws.addEventListener('error',e=>{tv.err=(e&&e.message)||'lỗi kết nối';retry()});
+ const wd=setInterval(()=>{if(dead){clearInterval(wd);return}if(Date.now()-last>20000)retry()},5000)}
+const tvLive=()=>tv.on&&Date.now()-tv.t<8000;
+const pollFast=()=>{for(const s of Object.keys(SYM))grab(s,'Swissquote',qSwiss);if(!tvLive())grabWg()};
 function pollSlow(){for(const s of Object.keys(SYM)){grab(s,'gold-api.com',qGoldApi);grab(s,'Yahoo Finance',qYahoo);
 }}
 // Chọn giá: Webgia ưu tiên số 1 (bỏ nếu lệch >3% so với các nguồn còn lại); nguồn khác lệch >0,4% so với trung vị (khi có ≥3 nguồn) thì loại
 function choose(s){const now=Date.now(),ok=[];
- for(const n in SRCS[s]){const o=SRCS[s][n];if(now-o.t<(isSlow(n)?90e3:15e3))ok.push({src:n,p:o.p,c:o.c,n:o.n})}
+ for(const n in SRCS[s]){const o=SRCS[s][n];if(now-o.t<(/^TradingView/.test(n)?6e3:isSlow(n)?90e3:15e3))ok.push({src:n,p:o.p,c:o.c,n:o.n})}
  if(!ok.length)return;
- const wgx=ok.find(x=>x.src.startsWith('Webgia')),rest=ok.filter(x=>x!==wgx),ps=rest.map(x=>x.p).sort((a,b)=>a-b),med=ps.length?ps[Math.floor((ps.length-1)/2)]:wgx.p;
+ const wgx=ok.find(x=>x.src.startsWith('TradingView'))||ok.find(x=>x.src.startsWith('Webgia')),rest=ok.filter(x=>x!==wgx),ps=rest.map(x=>x.p).sort((a,b)=>a-b),med=ps.length?ps[Math.floor((ps.length-1)/2)]:wgx.p;
  let pick=(wgx&&(!rest.length||Math.abs(wgx.p/med-1)<0.03))?wgx:(rest.find(x=>rest.length<3||Math.abs(x.p/med-1)<0.004)||rest[0]||ok[0]);
  // Webgia đứng yên >30 giây trong khi Swissquote vẫn nhảy → Webgia chưa cập nhật, tạm dùng Swissquote
  if(pick===wgx&&now-wgx.c>30e3){const q=rest.find(x=>x.src==='Swissquote'&&now-x.c<10e3);if(q)pick=q}
@@ -102,7 +123,7 @@ let lastHit=Date.now();const KEEP=(+process.env.KEEP_HOURS||3)*3600e3;
 if(process.env.RENDER_EXTERNAL_URL)setInterval(()=>{if(Date.now()-lastHit<KEEP)fetch(process.env.RENDER_EXTERNAL_URL+'/api/health').catch(()=>{})},10*60*1000);
 const active=()=>clients.size>0||Date.now()-lastHit<15*60e3;
 setInterval(()=>{if(clients.size){lastHit=Date.now();for(const c of clients){try{c.write(': ping\n\n')}catch(e){clients.delete(c)}}}},15000);
-let slowT=0,slowN=0;setInterval(()=>{if(active()){pollFast();if(++slowN%5===0)pollSlow()}else if(Date.now()-slowT>30000){slowT=Date.now();pollFast();pollSlow()}},1000);pollFast();pollSlow();warm();pollVN();setInterval(()=>{if(active())pollVN()},60000);setInterval(()=>{if(active())warm()},50000);
+let slowT=0,slowN=0;setInterval(()=>{if(active()){pollFast();if(++slowN%5===0)pollSlow()}else if(Date.now()-slowT>30000){slowT=Date.now();pollFast();pollSlow()}},1000);tvStart();pollFast();pollSlow();warm();pollVN();setInterval(()=>{if(active())pollVN()},60000);setInterval(()=>{if(active())warm()},50000);
 
 const CHAT_KEY=process.env.ANTHROPIC_API_KEY||'',CHAT_MODEL=process.env.CHAT_MODEL||'claude-haiku-5-5',CHAT_URL=process.env.CHAT_URL||'https://api.anthropic.com/v1/messages',CHAT_HOUR=+process.env.CHAT_MAX_PER_HOUR||300;
 const chatHits={},chatAll=[];
@@ -147,7 +168,7 @@ http.createServer(async(q,r)=>{const u=new URL(q.url,'http://x');try{
   let a=ttsCache.get(q);if(!a){const x=await fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q='+encodeURIComponent(q),{headers:{'User-Agent':UA['User-Agent'],'Referer':'https://translate.google.com/'},signal:AbortSignal.timeout(8000)});
    if(!x.ok)throw new Error('tts HTTP '+x.status);a=Buffer.from(await x.arrayBuffer());ttsCache.set(q,a);if(ttsCache.size>200)ttsCache.delete(ttsCache.keys().next().value)}
   r.writeHead(200,{'Content-Type':'audio/mpeg','Cache-Control':'public, max-age=86400','Access-Control-Allow-Origin':'*'});return r.end(a)}
- if(u.pathname==='/api/spot-debug'){const now=Date.now(),d={};for(const s in SRCS){d[s]={};for(const n in SRCS[s]){const o=SRCS[s][n];d[s][n]={p:o.p,tuoi_giay:+((now-o.t)/1e3).toFixed(1),doi_gia_cach_day_giay:+((now-o.c)/1e3).toFixed(1),so_lan_doi_gia:o.n}}}return send(r,{symbols:SYM,live:liveAll,nguon:d,nguoi_xem_sse:clients.size,usdvnd:cache.fxVND?cache.fxVND.d:null})}
+ if(u.pathname==='/api/spot-debug'){const now=Date.now(),d={};for(const s in SRCS){d[s]={};for(const n in SRCS[s]){const o=SRCS[s][n];d[s][n]={p:o.p,tuoi_giay:+((now-o.t)/1e3).toFixed(1),doi_gia_cach_day_giay:+((now-o.c)/1e3).toFixed(1),so_lan_doi_gia:o.n}}}return send(r,{symbols:SYM,live:liveAll,nguon:d,nguoi_xem_sse:clients.size,tradingview:{noi:tv.on,loi:tv.err,tuoi_giay:tv.t?+((now-tv.t)/1e3).toFixed(1):null,lp:tv.lp,bid:tv.bid,ask:tv.ask},usdvnd:cache.fxVND?cache.fxVND.d:null})}
  if(u.pathname==='/api/vn-hist')return send(r,{h:vnHist});
  if(u.pathname==='/api/vn-debug')return send(r,{err:vnErr,age:vnData?Date.now()-vnData.t:null,urls:VN.URLS,parsed:vnData&&vnData.items,rawSample:vnSample});
  if(u.pathname==='/api/boot'){const s=u.searchParams.get('s')||'XAU',tf=u.searchParams.get('tf')||'5m',n=Math.min(600,+u.searchParams.get('n')||100);
