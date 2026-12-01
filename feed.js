@@ -7,6 +7,8 @@
  const FAPI=['https://fapi.binance.com','https://fapi1.binance.com','https://fapi2.binance.com'];
  const SPOT=['https://data-api.binance.vision','https://api.binance.com'];
  const SRC={XAU:{perp:null,spot:null},XAG:{perp:null,spot:null}}; // ĐÃ TẮT Binance (hợp đồng futures / PAXG): chỉ dùng giá giao ngay (spot)
+ // Binance CHỈ dùng làm nguồn NẾN dự phòng (khi máy chủ chưa dậy); GIÁ hiển thị vẫn chỉ lấy từ TradingView FX_IDC
+ const CSRC={XAU:{perp:'XAUUSDT',spot:'PAXGUSDT'},XAG:{perp:'XAGUSDT',spot:null}};
  const LIM={'1m':1500,'5m':1500,'1h':1500,'1d':1000,'1w':500,'1M':120};
  const TTL={'1m':15e3,'5m':20e3,'1h':45e3,'1d':60e3,'1w':120e3,'1M':300e3};
  // khung thời gian → nến gốc + cách gộp (số giây, hoặc 'q' quý / 'y' năm)
@@ -23,7 +25,7 @@
 
  // ---------- Nến từ Binance ----------
  function plan(sym,iv){
-  const s=SRC[sym];if(!s)throw new Error('mã không hỗ trợ: '+sym);
+  const s=CSRC[sym];if(!s)throw new Error('mã không hỗ trợ: '+sym);
   const P=s.perp?FAPI.map(h=>({k:h+s.perp,u:h+'/fapi/v1/klines',s:s.perp,perp:1,n:'Binance '+s.perp})):[];
   const S=s.spot?SPOT.map(h=>({k:h+s.spot,u:h+'/api/v3/klines',s:s.spot,perp:0,n:'Binance '+s.spot})):[];
   return(iv==='1w'||iv==='1M')?S.concat(P):P.concat(S); // khung tuần/tháng: ưu tiên PAXG vì lịch sử dài hơn nhiều

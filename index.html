@@ -60,6 +60,57 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 body.tv .mk{display:none}
 @media(max-width:640px){canvas.ch{height:290px}canvas.ch.vc{height:250px}.brand{display:none}.sym b{font-size:1.2rem}.act span{display:none}.tabs{gap:16px}}
 body.tv{cursor:none;font-size:1.2rem}body.tv .app{max-width:none;grid-template-columns:1fr}body.tv .side,body.tv .tabs,body.tv .tool,body.tv .tg,body.tv #bell,body.tv #bh,body.tv #bi{display:none}body.tv canvas.ch{height:48vh}
+
+#wake{display:none!important}
+/* ===== Giao diện v2: điện thoại + TV (khối ghi đè, đặt cuối để thắng các luật cũ) ===== */
+:root{--gold:#c99a1b;--r:14px}
+body{background:#f2f4f8}.box{border-radius:var(--r)}
+.pxc{font-weight:700;letter-spacing:-.01em}
+@media(prefers-color-scheme:dark){body:not(.tv){--bg:#0d121b;--card:#141b27;--soft:#1b2433;--tx:#e9edf3;--mut:#93a0b4;--bd:#263042;--bl:#7db0f5;--up:#34d363;--dn:#ff6b60;--sel:#1e2c44;--ln:#7db0f5;--fill:#1a2a42;--gold:#e3b341}
+ body:not(.tv){background:var(--bg)}body:not(.tv) .pxc.up{background:#12301b}body:not(.tv) .pxc.dn{background:#3a1613}body:not(.tv) .wake{background:#3a3112;border-color:#5b4c1c;color:#f3dd8d}body:not(.tv) .tool button.on,body:not(.tv) .vk button.on{border-color:#34507c}}
+/* ---- Điện thoại ---- */
+@media(max-width:640px){
+ html{-webkit-text-size-adjust:100%}
+ .top .in{padding:8px 12px;flex-wrap:nowrap}
+ .sym{gap:2px 10px;align-items:center;min-width:0}.sym b{font-size:.95rem;color:var(--mut);font-weight:700;flex:none}
+ #tP{font-size:1.65rem;padding:1px 10px;border-radius:8px}#tC{font-size:.82rem;font-weight:600;flex-basis:100%;order:3;margin-top:-2px}
+ .act{flex:none;gap:6px}.act button{min-height:40px;min-width:40px;border-radius:10px;padding:6px 10px}
+ .app{padding:8px 8px calc(24px + env(safe-area-inset-bottom));gap:10px}
+ .box{padding:12px 10px}main.box{padding:10px 8px}
+ .mk{display:flex;width:100%;border-radius:12px}.mk button{flex:1;padding:10px 6px}
+ .tabs{gap:0;border-bottom:0;background:var(--soft);border-radius:12px;padding:3px;margin-bottom:10px}
+ .tabs a{flex:1;text-align:center;padding:9px 4px;margin:0;border:0!important;border-radius:9px;font-size:.76rem;letter-spacing:-.01em;color:var(--mut)}
+ .tabs a.on{background:var(--card);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+ .tool{gap:4px;padding:4px 6px;border-radius:12px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tool::-webkit-scrollbar{display:none}
+ .tool>*{flex:none;scroll-snap-align:start}#tfs button,.tool .ic,.zb button{min-height:36px;min-width:38px}
+ .ttl .pxc,.ttl #chg{display:none}.ttl{font-size:.95rem;font-weight:600}
+ .src{font-size:.72rem;margin:2px 0 8px}
+ canvas.ch{height:min(54vh,400px);border-radius:10px}canvas.ch.vc{height:min(40vh,280px)}
+ .rg{grid-template-columns:repeat(4,1fr);border-radius:10px}.rg div{padding:9px 2px;border-bottom:1px solid var(--bd)}.rg div:nth-last-child(-n+4){border-bottom:0}.rg div:nth-child(4n){border-right:0}
+ .st{grid-template-columns:1fr;margin-top:14px}.st div{padding:11px 2px;font-size:.9rem}
+ .tg{gap:6px}.tg span{font-size:.72rem;border-radius:999px;padding:4px 10px}
+ .sgn .lab{font-size:1.35rem}.two{grid-template-columns:1fr}.sc{overflow-x:auto}
+ .qb button,.row button,.vk button{min-height:38px;border-radius:10px}.row input{min-height:42px;border-radius:10px;font-size:16px}
+ #chat{height:260px}.b{border-radius:12px}#toast{bottom:calc(16px + env(safe-area-inset-bottom));border-radius:14px}
+}
+@media(max-width:900px) and (orientation:landscape){canvas.ch{height:68vh}.top{position:static}}
+/* ---- TV: bảng giá lớn, đọc được từ xa ---- */
+body.tv{--bg:#0a0f18;--card:#101826;--soft:#172133;--bd:#223048;--gold:#e8b94a;background:radial-gradient(120% 90% at 50% 0,#122036 0,#0a0f18 62%);height:100vh;overflow:hidden;font-size:1rem}
+body.tv .top{position:static;background:transparent;border:0}
+body.tv .top .in{max-width:none;padding:2.4vh 4vw 0;flex-wrap:nowrap;align-items:flex-end}
+body.tv .sym{gap:0 2.2vw;align-items:baseline;flex-wrap:nowrap}
+body.tv .brand{display:block;position:absolute;top:1.6vh;left:4vw;font-size:clamp(12px,1.1vw,22px);margin:0;color:var(--mut)}body.tv .brand i{color:var(--gold)}
+body.tv .sym b{font-size:clamp(28px,4.2vw,86px);font-weight:800;letter-spacing:-.02em;color:var(--gold)}
+body.tv #tP{font-size:clamp(44px,7.4vw,150px);padding:0 1.6vw;border-radius:1.2vw;line-height:1.12}
+body.tv #tC{font-size:clamp(20px,2.6vw,54px);font-weight:700}
+body.tv .act{display:none}
+body.tv .app{padding:1vh 4vw 2vh;gap:0}body.tv main.box{background:transparent;border:0;padding:0}
+body.tv .ttl{display:none}body.tv .src{font-size:clamp(12px,1.1vw,22px);margin:.6vh 0 1vh}
+body.tv canvas.ch{height:46vh;border-radius:1.2vw;border:1px solid var(--bd)}
+body.tv .rg{display:none}
+body.tv .st{grid-template-columns:repeat(4,1fr);gap:0 3vw;margin-top:1.6vh}body.tv .st div:nth-child(n+9){display:none}
+body.tv .st div{padding:1vh 2px;font-size:clamp(14px,1.45vw,30px);border-color:var(--bd)}
+body.tv .wake{display:none}
 </style></head><body>
 <header class="top"><div class="in"><div class="sym"><span class="brand">VÀNG<i>●</i>BẠC LIVE</span><b id="tS">XAU/USD</b><span class="pxc" id="tP">…</span><span id="tC"></span></div>
 <div class="act"><span id="clk"></span><button id="bell" title="Đặt cảnh báo giá"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg></button><button id="bh">Cài app</button><button id="bi" class="pri" hidden>⬇ Cài app</button><button id="btv">Chế độ TV</button></div></div></header>
@@ -169,7 +220,7 @@ async function getCandles(s,t,n){let srv=null;
  try{srv=await S(`/api/candles?s=${s}&tf=${t}&n=${n}`)}catch(e){}
  if(t==='30s'){const loc=tickCandles(s,n);return srv&&srv.length>loc.length?srv:loc}
  if(srv&&srv.length>=Math.min(n,60)){CERR='';return srv}
- try{const d=await Feed.candles(s,t,n,{spot:P[s]&&P[s].p,native:isBin(s)});if(d.length>(srv?srv.length:0)){CERR='';return d}}catch(e){CERR='Không tải được dữ liệu biểu đồ ('+e.message+'). Đang tự thử lại…'}
+ try{const d=await Feed.candles(s,t,n,{spot:P[s]&&P[s].p,native:isBin(s)});if(d.length>(srv?srv.length:0)){CERR='';return d}}catch(e){CERR='Đang tải biểu đồ… (máy chủ đang khởi động, tự thử lại)'}
  return srv||[]}
 const okAll=o=>o&&Object.values(o).filter(a=>a&&a.length>=20).length>=6;
 async function loadC(){resetView();draw();if(WSC)WSC.setInterval(wsIv());const k=key();try{const d=await getCandles(sym,tf,nb);if(d.length||!C[k])C[k]=d}catch(e){}draw()}
@@ -187,7 +238,7 @@ async function price(){let ok=false;
  if(ok){fresh=true;ensureFx();for(const k in NM)if(P[k]&&P[k].p>0)pushTick(k,P[k].p);
   if(tf==='30s'){const loc=tickCandles(sym,nb);if(loc.length>=(C[key()]||[]).length)C[key()]=loc}
   $('wake').hidden=SRV!=='down';chkPA();lastFull=Date.now();draw()}
- else $('src').innerHTML='<b class="dn">Chưa lấy được giá.</b> Kiểm tra kết nối mạng, trang sẽ tự thử lại.'}
+ else $('src').innerHTML='Đang kết nối nguồn giá… trang sẽ tự cập nhật.'}
 const key=()=>`${sym}|${tf}|${nb}`,cv=n=>getComputedStyle(document.body).getPropertyValue(n).trim();
 const ICON={area:'<svg width="20" height="18" viewBox="0 0 20 18"><path d="M2 14l4-5 4 3 4-7 4 4v6H2z" fill="#dde9fa"/><path d="M2 14l4-5 4 3 4-7 4 4"/></svg>',candle:'<svg width="20" height="18" viewBox="0 0 20 18"><path d="M5 2v14M15 4v11"/><rect x="3" y="5" width="4" height="7" fill="#1256a0"/><rect x="13" y="7" width="4" height="5" fill="#fff"/></svg>',line:'<svg width="20" height="18" viewBox="0 0 20 18"><path d="M2 13l5-6 4 4 7-8"/></svg>'};
 (()=>{const el=$('ctype');['area','candle','line'].forEach(k=>{const b=document.createElement('button');b.className='ic';b.dataset.k=k;b.title={area:'Biểu đồ vùng',candle:'Biểu đồ nến',line:'Biểu đồ đường'}[k];b.innerHTML=ICON[k];b.onclick=()=>{ct=k;draw()};el.appendChild(b)});
@@ -241,7 +292,7 @@ function timeTicks(cs,maxN){const o=TZO();let pick=null;
   else lb=String(d.getUTCFullYear());
   return{i,lb}})}
 function chart(){const c=$('cv'),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;c.width=Math.round(w*d);c.height=Math.round(h*d);const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);
-const BG=cv('--card'),GR=cv('--bd'),TX=cv('--tx'),MU=cv('--mut'),LN=cv('--ln'),FL=cv('--fill'),UP='#26a69a',DN='#ef5350',CR='#363a45',fs=tv?13:w<500?11:12,FONT=fs+'px "Segoe UI",Arial,sans-serif';
+const BG=cv('--card'),GR=cv('--bd'),TX=cv('--tx'),MU=cv('--mut'),LN=cv('--ln'),FL=cv('--fill'),UP='#26a69a',DN='#ef5350',CR='#363a45',fs=tv?Math.max(14,Math.round(w/85)):w<500?11:12,FONT=fs+'px "Segoe UI",Arial,sans-serif';
 g.fillStyle=BG;g.fillRect(0,0,w,h);g.font=FONT;g.textBaseline='alphabetic';
 const cs0=(C[key()]||[]).map(x=>x.slice());
 if(!cs0.length){g.fillStyle=MU;g.fillText(tf==='30s'?'Đang gom dữ liệu 30 giây… (cần vài phút)':(CERR||'Đang tải biểu đồ…'),12,28);c._n=0;return}
@@ -539,6 +590,7 @@ $('btv').onclick=()=>setTV(!tv);addEventListener('keydown',e=>{if(e.key==='Escap
 if(location.hash==='#tv'||/[?&]tv=1/.test(location.search))setTV(true);
 setInterval(()=>{$('clk').textContent=new Date().toLocaleString('vi-VN',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})},1000);
 let left=300;setInterval(()=>{left--;if(left<=0){report();left=300}$('cd').textContent=`(${Math.floor(left/60)}:${String(left%60).padStart(2,'0')})`},1000);
+let cRetry=false;setInterval(()=>{const k=key();if(cRetry||(C[k]&&C[k].length))return;cRetry=true;getCandles(sym,tf,nb).then(d=>{if(d.length){C[k]=d;draw()}}).catch(()=>{}).finally(()=>{cRetry=false})},4000);
 setInterval(price,1000);setInterval(vnFallback,60000);setTimeout(vnFallback,5000);setInterval(()=>{const k=key();getCandles(sym,tf,nb).then(d=>{if(d.length)C[k]=d}).catch(()=>{})},15000);setInterval(loadAll,60000);setInterval(loadSum,120000);
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 function snapSave(){try{localStorage.setItem('tk',JSON.stringify({XAU:TK.XAU.slice(-2500),XAG:TK.XAG.slice(-2500)}))}catch(e){}try{localStorage.setItem('snap',JSON.stringify({sym,tf,nb,rgs,P,SM,ALL,k:key(),c:C[key()]}))}catch(e){}}

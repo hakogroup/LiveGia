@@ -9,7 +9,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: KEEP_HOURS
-        value: "3"
+        value: "8760"
       - key: ANTHROPIC_API_KEY   # khoá để bật Chatbot AI (lấy ở console.anthropic.com), điền trong Render > Environment
         sync: false
       - key: CHAT_MODEL
