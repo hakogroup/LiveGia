@@ -36,7 +36,7 @@ async function candles(s,tf,n=120){const fromTicks=()=>agg(ticks[s].map(x=>[x.t,
  if(best.length>=5)return best;const t=fromTicks().slice(-n);if(t.length)return t;if(best.length)return best;throw err||new Error('không có dữ liệu nến')}
 async function summary(s){let d,m;
  try{d=shiftRows(s,(await yahoo(s,'1d','5y')).rows);m=shiftRows(s,(await yahoo(s,'1mo','max')).rows);if(d.length<2)throw new Error('ít nến')}
- catch(e){const sp=spotNow(s),[D,M]=await Promise.all([Feed.base(s,'1d'),Feed.base(s,'1M')]);d=Feed.align(D.rows,sp);m=Feed.align(M.rows,sp)}
+ catch(e){return Feed.summaryFor(s,{spot:spotNow(s),prev:s==='XAU'?wgPrev():null})}
  const pv=s==='XAU'?wgPrev():null;return Feed.summary(d,m,(live[s]&&live[s].p)||d.at(-1)[4],pv)}
 const VN=require('./vn.js');if(process.env.PNJ_URL)VN.URLS.splice(0,VN.URLS.length,process.env.PNJ_URL);
 let vnData=null,vnErr=null,vnLast=0,vnSample=null;const vnHist=[];

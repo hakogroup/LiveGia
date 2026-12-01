@@ -4,7 +4,7 @@ Trang xem giá vàng (XAU/USD), bạc (XAG/USD) theo thời gian thực: biểu 
 
 ## CÁCH NHANH NHẤT: web tĩnh, không cần máy chủ, không cần mở máy tính
 
-Trang tự lấy dữ liệu **trực tiếp từ trình duyệt** (nến + khối lượng từ Binance, giá từ gold-api, giá trong nước từ PNJ). Vì không có máy chủ nên **không bao giờ báo lỗi server, không bao giờ "ngủ"**: mở link là tự tải. Chỉ cần đưa file lên một nơi lưu web miễn phí:
+Trang tự lấy dữ liệu **trực tiếp từ trình duyệt**: giá và nến + khối lượng cùng lấy từ Binance (XAUUSDT, XAGUSDT) qua kênh WebSocket nhận **từng lệnh khớp**, nên giá nhảy theo giây và khớp với nến; giá trong nước lấy từ PNJ. Chatbot có thêm tín hiệu MUA/BÁN cho lệnh ngày và lệnh tuần (gõ "nên mua hay bán lệnh tuần"). Vì không có máy chủ nên **không bao giờ báo lỗi server, không bao giờ "ngủ"**: mở link là tự tải. Chỉ cần đưa file lên một nơi lưu web miễn phí:
 
 **GitHub Pages (khuyên dùng)**
 1. Vào https://github.com, đăng nhập, bấm **+ → New repository**, đặt tên `vang-bac-live`, chọn **Public**, bấm **Create repository**.
