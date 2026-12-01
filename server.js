@@ -8,7 +8,7 @@ const SYM={XAU:{y:process.env.XAU_SYMBOL||'XAUUSD=X'},XAG:{y:process.env.XAG_SYM
 const YF={'1m':{i:'1m',r:'5d',a:60},'5m':{i:'5m',r:'1mo',a:300},'10m':{i:'5m',r:'1mo',a:600},'20m':{i:'5m',r:'1mo',a:1200},'40m':{i:'5m',r:'1mo',a:2400},
 '1h':{i:'60m',r:'3mo',a:3600},'1d':{i:'1d',r:'2y',a:'d'},'1w':{i:'1d',r:'10y',a:'w'},'1M':{i:'1mo',r:'max',a:'M'},'1Q':{i:'1mo',r:'max',a:'q'},'1Y':{i:'1mo',r:'max',a:'y'}};
 const TFS=['30s'].concat(Object.keys(YF)),INTRA=new Set(['1m','5m','10m','20m','40m','1h']);
-const cache={},ticks={XAU:[],XAG:[]},live={};
+const cache={},ticks={XAU:[],XAG:[]},live={},jump={};
 // Căn số liệu lịch sử của Yahoo theo giá Webgia: off = (giá Webgia) - (giá Yahoo cùng lúc), chỉ dùng khi giá hiện tại đang lấy từ Webgia
 const off={XAU:0,XAG:0},offT={XAU:0,XAG:0};
 const SH=s=>(off[s]&&Date.now()-offT[s]<10*60e3)?off[s]:0;
@@ -103,7 +103,22 @@ function choose(s){const now=Date.now(),ok=[];
  for(const n in SRCS[s]){const o=SRCS[s][n];if(now-o.t<(/^TradingView/.test(n)?6e3:isSlow(n)?90e3:15e3))ok.push({src:n,p:o.p,c:o.c,n:o.n})}
  if(!ok.length)return;
  const wgx=ok.find(x=>x.src.startsWith('TradingView'))||ok.find(x=>x.src.startsWith('Webgia')),rest=ok.filter(x=>x!==wgx),ps=rest.map(x=>x.p).sort((a,b)=>a-b),med=ps.length?ps[Math.floor((ps.length-1)/2)]:wgx.p;
- let pick=(wgx&&(!rest.length||Math.abs(wgx.p/med-1)<0.03))?wgx:(rest.find(x=>rest.length<3||Math.abs(x.p/med-1)<0.004)||rest[0]||ok[0]);
+ const dev=(a,b)=>Math.abs(a/b-1),L0=live[s],fresh=L0&&now-L0.t<60e3;
+ // TradingView/Webgia chỉ nhận khi gần các nguồn còn lại (≥2 nguồn: lệch <0,5%; chỉ 1 nguồn: <3%)
+ const wgOk=wgx&&(!rest.length||dev(wgx.p,med)<(rest.length>=2?0.005:0.03));
+ // Mốc tham chiếu để loại nguồn lạ: giá TradingView nếu hợp lệ, không thì giá đang hiển thị, không thì trung vị
+ const ref=wgOk?wgx.p:(fresh?L0.p:med),PRI={'Swissquote':0,'gold-api.com':1,'Yahoo Finance':2},pr=x=>PRI[x.src]!==undefined?PRI[x.src]:3;
+ const good=rest.filter(x=>dev(x.p,ref)<0.004).sort((a,b)=>pr(a)-pr(b));
+ let pick=wgOk?wgx:good[0];
+ if(!pick){ // không nguồn nào khớp mốc: giữ giá cũ nếu còn mới, hết cách mới lấy nguồn ưu tiên cao nhất
+  if(fresh&&now-L0.t<30e3)return;
+  pick=rest.slice().sort((a,b)=>pr(a)-pr(b))[0]||ok[0]}
+ // Chặn giá nhảy đột ngột (>0,35% trong vài giây): chỉ chấp nhận khi giá mới giữ nguyên ≥3 giây qua ≥2 lần đọc
+ if(L0&&now-L0.t<30e3&&dev(pick.p,L0.p)>0.0035){
+  const J=jump[s];
+  if(J&&dev(pick.p,J.p)<0.0015){J.n++;if(!(now-J.t>=3000&&J.n>=2))return;delete jump[s]}
+  else{jump[s]={p:pick.p,t:now,n:1};return}
+ }else delete jump[s];
  // Webgia đứng yên >30 giây trong khi Swissquote vẫn nhảy → Webgia chưa cập nhật, tạm dùng Swissquote
  if(pick===wgx&&now-wgx.c>30e3){const q=rest.find(x=>x.src==='Swissquote'&&now-x.c<10e3);if(q)pick=q}
  const prev=live[s];live[s]={p:pick.p,t:now,src:pick.src};

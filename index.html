@@ -123,14 +123,22 @@ const J=async(u,ms=12000)=>{const c=new AbortController(),t=setTimeout(()=>c.abo
 async function S(u,ms){if(SRV==='static')throw new Error('static');if(Date.now()<srvAt)throw new Error('backoff');
  try{const r=await J(u,ms);SRV='ok';srvN=0;return r}catch(e){if(e.nosrv)SRV='static';else{SRV='down';srvN=Math.min(srvN+1,4);srvAt=Date.now()+4000*Math.pow(2,srvN)}throw e}}
 // Tick giá của chính trình duyệt → dựng nến 30 giây (lưu lại giữa các lần mở trang)
-const TK={XAU:[],XAG:[]};try{const t=JSON.parse(localStorage.getItem('tk')||'null'),old=Math.floor(Date.now()/1000)-6*3600;if(t)for(const k in TK)TK[k]=(t[k]||[]).filter(x=>x.t>old)}catch(e){}
+function cleanTicks(a){if(a.length<5)return a;return a.filter((x,i)=>{const w=a.slice(Math.max(0,i-3),i+4).map(y=>y.p).sort((u,v)=>u-v),m=w[w.length>>1];return Math.abs(x.p/m-1)<0.004})}
+const TK={XAU:[],XAG:[]};try{const t=JSON.parse(localStorage.getItem('tk')||'null'),old=Math.floor(Date.now()/1000)-6*3600;if(t)for(const k in TK)TK[k]=cleanTicks((t[k]||[]).filter(x=>x.t>old))}catch(e){}
 function pushTick(k,p){const t=Math.floor(Date.now()/1000),a=TK[k];if(a.length&&a[a.length-1].t===t)a[a.length-1].p=p;else a.push({t,p});if(a.length>6000)a.splice(0,a.length-6000)}
 const tickCandles=(k,n)=>Feed.agg(TK[k].map(x=>[x.t,x.p,x.p,x.p,x.p,1]),30).slice(-n);
 let dpT=0,dpBusy=false,fxT=0,WSC=null,dq=0,lastFull=0;
 const isBin=k=>/^Binance/.test((P[k]&&P[k].src)||'');
+// Giá do máy chủ (TradingView) trả về lần cuối + độ lệch của nguồn trực tiếp so với nó, để khi chuyển nguồn giá KHÔNG nhảy
+const LS={},DO={};
+function noteSrv(k,p){if(p>0){LS[k]={p,at:Date.now()};delete DO[k]}}
 async function priceDirect(only){if(dpBusy||Date.now()-dpT<1500)return !!(P.XAU&&P.XAU.p>0);dpBusy=true;
  try{const ks=only||Object.keys(NM),r=await Promise.all(ks.map(k=>Feed.price(k).catch(()=>null)));if(!r.some(Boolean))return false;
-  ks.forEach((k,i)=>{const x=r[i];if(!x)return;if(P[k]&&P[k].p!=null)PV[k]=P[k].p;P[k]=Object.assign({},P[k],{p:x.p,t:x.t,src:x.src+' (trực tiếp)',prev:(SM[k]&&SM[k].prev)||(P[k]&&P[k].prev)||null})});
+  ks.forEach((k,i)=>{const x=r[i];if(!x)return;
+    if(DO[k]===undefined){const ls=LS[k];DO[k]=(ls&&Date.now()-ls.at<10*60e3&&Math.abs(ls.p/x.p-1)<0.01)?ls.p-x.p:0}
+    const px=x.p+DO[k];
+    if(P[k]&&P[k].p>0&&Date.now()-(P[k].t||0)<60e3&&Math.abs(px/P[k].p-1)>0.004)return; // bỏ qua cú nhảy bất thường (>0,4%)
+    if(P[k]&&P[k].p!=null)PV[k]=P[k].p;P[k]=Object.assign({},P[k],{p:px,t:x.t,src:x.src+' (trực tiếp)',prev:(SM[k]&&SM[k].prev)||(P[k]&&P[k].prev)||null})});
   dpT=Date.now();return true}finally{dpBusy=false}}
 // ---- Kênh trực tiếp Binance: giá nhảy theo TỪNG LỆNH khớp, nến đang chạy cập nhật tức thì
 function liveDraw(){chart();const p=P[sym]||{},cg=chgOf(sym),cl=cg&&cg.c>=0?'up':'dn',cs=cg?`${cg.c>=0?'+':''}${fmt(cg.c,3)} (${cg.c>=0?'+':''}${fmt(cg.p)}%)`:'';
@@ -143,7 +151,7 @@ function wsKline(s,iv,k){if(SRV==='ok'||s!==sym)return;const f=Feed.TF[tf];if(!f
 const wsIv=()=>{if(SRV==='ok')return null;const f=Feed.TF[tf];return f&&!f.a?f.b:null};
 // ---- Kênh đẩy giá từ máy chủ (SSE): máy chủ quét nguồn mỗi 1 giây, có giá mới là đẩy về ngay, không chờ trình duyệt hỏi
 let ES=null;
-function srvTick(s,x){if(!(x&&x.p>0))return;const q=P[s]||(P[s]={});if(q.p!=null&&q.p!==x.p)PV[s]=q.p;const{prev,...r}=x;Object.assign(q,r);if(prev)q.prev=prev;fresh=true;pushTick(s,x.p);$('wake').hidden=true;scheduleDraw()}
+function srvTick(s,x){if(!(x&&x.p>0))return;noteSrv(s,x.p);const q=P[s]||(P[s]={});if(q.p!=null&&q.p!==x.p)PV[s]=q.p;const{prev,...r}=x;Object.assign(q,r);if(prev)q.prev=prev;fresh=true;pushTick(s,x.p);$('wake').hidden=true;scheduleDraw()}
 function startES(){if(ES||SRV==='static'||typeof EventSource==='undefined')return;
  try{ES=new EventSource(BASE+'api/stream');ES.onmessage=e=>{try{const m=JSON.parse(e.data);for(const k in m)if(NM[k])srvTick(k,m[k])}catch(_){}}}catch(e){ES=null}}
 function ensureStream(){if(SRV==='ok'){startES();if(WSC){WSC.close();WSC=null}return}
@@ -164,7 +172,7 @@ async function loadSum(){for(const s in NM){let x=null;try{x=await S('/api/summa
  if(!(x&&x.r&&x.prev)){try{x=await Feed.summaryFor(s,{spot:P[s]&&P[s].p,native:isBin(s)})}catch(e){}}if(x)SM[s]=x}draw()}
 async function price(){let ok=false;
  try{const n=await S('/api/price');if(n&&((n.XAU&&n.XAU.p)||(n.XAG&&n.XAG.p))){for(const k in NM)if(P[k]&&P[k].p!=null)PV[k]=P[k].p;const old=P;P=n;
-   for(const k in NM)if(!(P[k]&&P[k].p>0)&&old[k])P[k]=old[k];if(!P.fx&&old.fx)P.fx=old.fx;if(P.vn&&P.vn.age!=null)P.vn.t=Date.now()-P.vn.age;ok=true}}catch(e){}
+   for(const k in NM)if(!(P[k]&&P[k].p>0)&&old[k])P[k]=old[k];if(!P.fx&&old.fx)P.fx=old.fx;if(P.vn&&P.vn.age!=null)P.vn.t=Date.now()-P.vn.age;for(const k in NM)if(P[k]&&P[k].p>0)noteSrv(k,P[k].p);ok=true}}catch(e){}
  ensureStream();
  if(!ok){const ws=WSC&&WSC.alive(),old=Object.keys(NM).filter(k=>!(P[k]&&P[k].p>0&&Date.now()-P[k].t<8000));
   if(!ws)ok=await priceDirect();else{ok=true;if(old.length)await priceDirect(old)}}
