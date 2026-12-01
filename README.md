@@ -186,3 +186,14 @@ Dùng địa chỉ `https://...onrender.com` của bạn. Vì có HTTPS nên cà
 - Khung "Quy đổi từ giá thế giới" là giá thế giới đổi theo tỷ giá (1 lượng = 37,5 gam), chưa gồm thuế, phí, chênh lệch giá trong nước nên thấp hơn giá niêm yết SJC, PNJ. Muốn xem giá niêm yết thật, dùng khung "Giá vàng trong nước" bên trên. Bạc trong nước hiện chưa có nguồn công khai ổn định nên bạc chỉ hiện giá quy đổi.
 - App dùng các nguồn dữ liệu miễn phí công khai, không đảm bảo hoạt động mãi mãi. API PNJ không có tài liệu chính thức nên có thể đổi bất cứ lúc nào. Nếu nguồn đổi hoặc chặn, cần cập nhật `server.js` hoặc `vn.js`.
 - Muốn dùng tên miền riêng (ví dụ `giavang.tenban.com`): Render → dịch vụ → **Settings → Custom Domains**.
+
+
+## 11. Cập nhật giá mỗi 1 giây và Chatbot AI (bản mới)
+
+**Giá nhảy mỗi giây.** Máy chủ quét Webgia (Kitco) và Swissquote mỗi 1 giây, có giá mới là đẩy thẳng về trình duyệt qua kênh `/api/stream` (SSE). Gold-api và Yahoo chỉ là nguồn dự phòng, quét mỗi 5 giây. Muốn xem từng nguồn đang đổi giá bao lâu một lần, mở `/api/spot-debug` và đọc mục `nguon` (`doi_gia_cach_day_giay`, `so_lan_doi_gia`). Nếu Webgia đứng yên quá 30 giây trong khi Swissquote vẫn nhảy, máy chủ tự dùng Swissquote.
+
+**Chatbot AI hỏi tự do.** Gõ câu hỏi bất kỳ vào ô chat rồi Gửi, AI trả lời dựa trên số liệu đang hiển thị (giá vàng/bạc, RSI, tín hiệu, giá PNJ/SJC, tỷ giá). Để bật:
+1. Lấy khoá API tại console.anthropic.com.
+2. Render > dịch vụ vang-bac-live > Environment > thêm biến `ANTHROPIC_API_KEY` = khoá của bạn, rồi Save (Render tự chạy lại).
+3. Tuỳ chọn: `CHAT_MODEL` (mặc định `claude-haiku-5-5`, rẻ và nhanh), `CHAT_MAX_PER_HOUR` (mặc định 300 lượt/giờ toàn trang; mỗi người tối đa 8 câu/phút).
+Chưa có khoá thì ô chat tự quay về trả lời theo từ khoá như cũ. Các nút nhanh (Cảnh báo, RSI, Lệnh ngày...) vẫn trả lời tức thì, không tốn lượt AI.

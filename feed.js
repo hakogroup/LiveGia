@@ -6,7 +6,7 @@
  'use strict';
  const FAPI=['https://fapi.binance.com','https://fapi1.binance.com','https://fapi2.binance.com'];
  const SPOT=['https://data-api.binance.vision','https://api.binance.com'];
- const SRC={XAU:{perp:'XAUUSDT',spot:'PAXGUSDT'},XAG:{perp:'XAGUSDT',spot:null}};
+ const SRC={XAU:{perp:null,spot:null},XAG:{perp:null,spot:null}}; // ĐÃ TẮT Binance (hợp đồng futures / PAXG): chỉ dùng giá giao ngay (spot)
  const LIM={'1m':1500,'5m':1500,'1h':1500,'1d':1000,'1w':500,'1M':120};
  const TTL={'1m':15e3,'5m':20e3,'1h':45e3,'1d':60e3,'1w':120e3,'1M':300e3};
  // khung thời gian → nến gốc + cách gộp (số giây, hoặc 'q' quý / 'y' năm)
@@ -129,7 +129,7 @@ function session(rows){
  // ---------- Giá hiện tại & tỷ giá ----------
 async function price(sym,opt){
  const f=F(opt),sp=SRC[sym],Q=[];
- FAPI.forEach(h=>Q.push(['Binance '+sp.perp,async()=>{const j=await get(h+'/fapi/v1/ticker/price?symbol='+sp.perp,f,4000);if(!(+j.price>0))throw new Error('trống');return+j.price}]));
+ if(sp.perp)FAPI.forEach(h=>Q.push(['Binance '+sp.perp,async()=>{const j=await get(h+'/fapi/v1/ticker/price?symbol='+sp.perp,f,4000);if(!(+j.price>0))throw new Error('trống');return+j.price}]));
  if(sp.spot)SPOT.forEach(h=>Q.push(['Binance '+sp.spot,async()=>{const j=await get(h+'/api/v3/ticker/price?symbol='+sp.spot,f,4000);if(!(+j.price>0))throw new Error('trống');return+j.price}]));
  Q.push(['gold-api.com',async()=>{const j=await get('https://api.gold-api.com/price/'+sym,f,5000);if(!(j&&j.price>0))throw new Error('trống');return j.price}]);
  let err;
@@ -139,7 +139,7 @@ async function price(sym,opt){
 // ---------- Kênh trực tiếp (WebSocket) của Binance: nhận TỪNG LỆNH khớp + nến đang chạy, không trễ ----------
 function stream(h){
  if(typeof WebSocket==='undefined')return null;
- const syms=Object.keys(SRC).filter(k=>SRC[k].perp),map={};syms.forEach(k=>map[SRC[k].perp.toLowerCase()]=k);
+ const syms=Object.keys(SRC).filter(k=>SRC[k].perp),map={};if(!syms.length)return null;syms.forEach(k=>map[SRC[k].perp.toLowerCase()]=k);
  const url='wss://fstream.binance.com/stream?streams='+syms.map(k=>SRC[k].perp.toLowerCase()+'@aggTrade').join('/'),kl=i=>syms.map(k=>SRC[k].perp.toLowerCase()+'@kline_'+i);
  let ws=null,stop=false,n=0,lastMsg=0,ivl=null,idc=1,timer=null;
  const send=o=>{try{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}catch(e){}};

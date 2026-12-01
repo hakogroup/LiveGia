@@ -50,7 +50,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 .al div{padding:8px 10px;margin-bottom:6px;border-radius:4px;background:var(--soft);border-left:4px solid var(--mut);font-size:.84rem}.al div.up{border-color:var(--up)}.al div.dn{border-color:var(--dn)}
 .pa div{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)}.pa button{border:0;background:none;color:var(--mut);font-size:1rem}
 #chat{height:290px;overflow:auto;display:flex;flex-direction:column;gap:8px}
-.b{background:var(--soft);border-radius:6px;padding:8px 11px;font-size:.83rem;white-space:pre-wrap}.b.u{align-self:flex-end;background:var(--bl);color:#fff}
+.b{background:var(--soft);border-radius:6px;padding:8px 11px;font-size:.83rem;white-space:pre-wrap}.b.u{align-self:flex-end;background:var(--bl);color:#fff}.b.th{opacity:.65;font-style:italic}
 .qb{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.qb button,.row button{background:var(--card);border:1px solid var(--bd);border-radius:4px;padding:4px 10px;color:var(--bl)}.row button.on{background:var(--sel)}
 .row{display:flex;gap:6px;margin-top:8px}.row input{flex:1;min-width:0;font:inherit;padding:7px 10px;border:1px solid var(--bd);border-radius:4px;background:var(--card);color:var(--tx)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b1f24;color:#fff;border-radius:6px;padding:12px 18px;max-width:92vw;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.3)}
@@ -100,9 +100,9 @@ body.tv{cursor:none;font-size:1.2rem}body.tv .app{max-width:none;grid-template-c
 <div class="box"><h3>Cảnh báo kỹ thuật <span class="m" id="stf"></span></h3><div class="al" id="alx"></div></div>
 <div class="box"><h3>Chatbot AI · tự đọc mỗi 5 phút <span class="m" id="cd"></span></h3><div id="chat"></div>
 <div class="qb"><button data-q="cảnh báo">Cảnh báo</button><button data-q="rsi">RSI</button><button data-q="xu hướng">Xu hướng</button><button data-q="dự báo">Dự báo</button><button data-q="nên mua hay bán lệnh ngày">Lệnh ngày</button><button data-q="nên mua hay bán lệnh tuần">Lệnh tuần</button></div>
-<div class="row"><input id="q" placeholder="VD: nên mua hay bán vàng lệnh tuần"><button id="go">Gửi</button><button id="sp2" title="Đọc tiếng Việt">🔊</button></div>
+<div class="row"><input id="q" placeholder="Hỏi AI bất cứ điều gì về vàng, bạc, giá, chỉ báo…"><button id="go">Gửi</button><button id="sp2" title="Đọc tiếng Việt">🔊</button></div>
 <div class="row" style="align-items:center"><select id="vsel" title="Chọn giọng đọc tiếng Việt" style="flex:1;min-width:0;font:inherit;padding:5px 6px;border:1px solid var(--bd);border-radius:4px;background:var(--card);color:var(--tx)"></select></div><div class="note" id="vstat"></div></div>
-</aside></div><footer class="ft">Giá vàng thế giới là giá giao ngay (spot) lấy từ Webgia.com (nguồn Kitco), dự phòng Swissquote, gold-api.com và Yahoo Finance (XAUUSD=X); giá bạc lấy từ Swissquote; biểu đồ lấy từ Yahoo Finance, có thể chậm vài chục giây. Giá trong nước lấy từ bảng giá niêm yết của PNJ (gồm dòng vàng miếng SJC), PNJ chỉ cập nhật vài lần mỗi giờ. Tín hiệu, dự báo và quy đổi chỉ mang tính tham khảo, không phải lời khuyên đầu tư.</footer><div id="toast" hidden></div>
+</aside></div><footer class="ft">Giá vàng thế giới là giá giao ngay (spot) lấy từ Webgia.com (nguồn Kitco), dự phòng Swissquote, gold-api.com và Yahoo Finance (XAUUSD=X); giá bạc lấy từ Swissquote; biểu đồ lấy từ Yahoo Finance (giao ngay) và nến cuối luôn theo giá Webgia. Không dùng giá futures. Giá trong nước lấy từ bảng giá niêm yết của PNJ (gồm dòng vàng miếng SJC), PNJ chỉ cập nhật vài lần mỗi giờ. Tín hiệu, dự báo và quy đổi chỉ mang tính tham khảo, không phải lời khuyên đầu tư.</footer><div id="toast" hidden></div>
 <script src="vn.js"></script>
 <script src="feed.js"></script>
 <script>
@@ -140,8 +140,13 @@ function scheduleDraw(){if(dq)return;dq=setTimeout(()=>{dq=0;if(Date.now()-lastF
 function wsPrice(s,p,t){if(SRV==='ok'||!(p>0))return;const q=P[s]||(P[s]={});if(q.p!=null)PV[s]=q.p;q.p=p;q.t=t;q.src='Binance '+Feed.SRC[s].perp+' (từng lệnh)';q.prev=(SM[s]&&SM[s].prev)||q.prev;pushTick(s,p);fresh=true;scheduleDraw()}
 function wsKline(s,iv,k){if(SRV==='ok'||s!==sym)return;const f=Feed.TF[tf];if(!f||f.a||f.b!==iv)return;const a=C[key()];if(!a||!a.length)return;
  const L=a[a.length-1];if(k[0]===L[0])a[a.length-1]=k;else if(k[0]>L[0]){a.push(k);if(a.length>nb+60)a.shift()}scheduleDraw()}
-const wsIv=()=>{const f=Feed.TF[tf];return f&&!f.a?f.b:null};
-function ensureStream(){if(SRV==='ok'){if(WSC){WSC.close();WSC=null}return}
+const wsIv=()=>{if(SRV==='ok')return null;const f=Feed.TF[tf];return f&&!f.a?f.b:null};
+// ---- Kênh đẩy giá từ máy chủ (SSE): máy chủ quét nguồn mỗi 1 giây, có giá mới là đẩy về ngay, không chờ trình duyệt hỏi
+let ES=null;
+function srvTick(s,x){if(!(x&&x.p>0))return;const q=P[s]||(P[s]={});if(q.p!=null&&q.p!==x.p)PV[s]=q.p;const{prev,...r}=x;Object.assign(q,r);if(prev)q.prev=prev;fresh=true;pushTick(s,x.p);$('wake').hidden=true;scheduleDraw()}
+function startES(){if(ES||SRV==='static'||typeof EventSource==='undefined')return;
+ try{ES=new EventSource(BASE+'api/stream');ES.onmessage=e=>{try{const m=JSON.parse(e.data);for(const k in m)if(NM[k])srvTick(k,m[k])}catch(_){}}}catch(e){ES=null}}
+function ensureStream(){if(SRV==='ok'){startES();if(WSC){WSC.close();WSC=null}return}
  if(!WSC&&(SRV==='static'||SRV==='down')&&window.WebSocket){WSC=Feed.stream({onPrice:wsPrice,onKline:wsKline});if(WSC)WSC.setInterval(wsIv())}}
 function ensureFx(){if(P.fx||Date.now()-fxT<60000)return;fxT=Date.now();Feed.fx().then(v=>{P.fx=v;draw()}).catch(()=>{})}
 // Nến: máy chủ trước, không đủ thì lấy trực tiếp từ Binance
@@ -238,7 +243,9 @@ const st=niceStep(mx-mn,Math.max(3,Math.floor((pb-top)/48))),ys=[];for(let q=Mat
 ys.forEach(v=>{const y=Math.round(Y(v))+.5;g.beginPath();g.moveTo(0,y);g.lineTo(pw,y);g.stroke()});
 const tt=timeTicks(cs,Math.max(2,Math.floor(pw/(w<500?64:86))));
 tt.forEach(t=>{const x=Math.round(X(t.i))+.5;g.beginPath();g.moveTo(x,top);g.lineTo(x,ph);g.stroke()});g.setLineDash([]);
-ys.forEach(v=>g.fillText(fmt(v),pw+8,Y(v)+4));
+const Lx=cs0[NA-1],lyx=Math.max(top,Math.min(pb,Y(Lx[4]))),THx=fs*1.7,Bx=TFB[tf],cdOn=!!(Bx&&VW.off===0&&Date.now()/1000-Lx[0]<Bx*2),cdDn=lyx+THx*1.5<=ph,
+ zones=[[lyx-THx/2,lyx+THx/2]];if(cdOn)zones.push(cdDn?[lyx+THx/2,lyx+THx*1.5]:[lyx-THx*1.5,lyx-THx/2]);if(hv>=0&&hv<n&&hy>=top&&hy<=pb)zones.push([hy-THx/2,hy+THx/2]);
+ys.forEach(v=>{const y=Y(v);if(zones.some(z=>y+fs*.5>z[0]&&y-fs*.5<z[1]))return;g.fillText(fmt(v),pw+8,y+4)});
 let lastR=-1e9;tt.forEach(t=>{const x=X(t.i),tw=g.measureText(t.lb).width,lx=Math.max(2,Math.min(x-tw/2,pw-tw));if(lx>lastR+10){g.fillText(t.lb,lx,h-6);lastR=lx+tw}});
 g.strokeStyle=GR;g.beginPath();g.moveTo(pw+.5,0);g.lineTo(pw+.5,ph+1);g.moveTo(0,ph+.5);g.lineTo(w,ph+.5);g.stroke();
 // khối lượng: cột mờ ở đáy, cùng màu với nến
@@ -254,7 +261,7 @@ PA.filter(a=>a.s===sym&&a.t>mn&&a.t<mx).forEach(a=>{const y=Y(a.t);g.setLineDash
 // giá cuối + đếm ngược nến
 const L=cs0[NA-1],ly=Math.max(top,Math.min(pb,Y(L[4]))),lc=L[4]>=L[1]?UP:DN,TH=fs*1.7;g.setLineDash([2,3]);g.strokeStyle=lc;g.beginPath();g.moveTo(0,Math.round(ly)+.5);g.lineTo(pw,Math.round(ly)+.5);g.stroke();g.setLineDash([]);
 tag(g,pw,ly,AX,TH,lc,'#fff',fmt(L[4]),fs);
-const B=TFB[tf];if(B&&VW.off===0&&Date.now()/1000-L[0]<B*2){const r=B-Math.floor(Date.now()/1000)%B,tt2=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');tag(g,pw,ly+TH,AX,TH,lc+'33',lc,tt2,fs)}
+const B=TFB[tf];if(B&&VW.off===0&&Date.now()/1000-L[0]<B*2){const r=B-Math.floor(Date.now()/1000)%B,tt2=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');tag(g,pw,cdDn?ly+TH:ly-TH,AX,TH,lc+'33',lc,tt2,fs)}
 // dòng OHLC + khối lượng
 const hi=hv>=0&&hv<n,k=hi?cs[hv]:L,pk=hi?(hv>0?cs[hv-1]:cs0[s0-1]):cs0[NA-2],base=pk?pk[4]:k[1],ch=k[4]-base,cl=ch>=0?UP:DN;
 g.font=FONT;const t0=hi?dlab(k[0])+'   ':(NM[sym].replace(' XAU/USD','').replace(' XAG/USD','')+' · '+(TN[tf])+(isBin(sym)?' · Binance   ':' · Giao ngay   '));g.fillStyle=MU;g.fillText(t0,8,fs*1.3);let x0=8+g.measureText(t0).width;
@@ -480,7 +487,30 @@ if(/cảnh báo|canh bao|alert/.test(t)){const out=[];ss.forEach(s=>{const A=ALL
 if(/dự báo/.test(t)){const A=ALL[ss[0]];return TFS.map(([k,n])=>{const a=A&&A[k];if(!a||a.length<10)return null;const s=reg(a.slice(-30));return`${n}: ${fmt(a.at(-1)+s.b*.7)} (${fmt(s.b*.7/a.at(-1)*100,3)}%)`}).filter(Boolean).join('\n')||'Chưa đủ dữ liệu.'}
 if(/rsi/.test(t))return ss.map(s=>{const a=(ALL[s]||{})[f?f[0]:tf]||[];const r=rsi(a);return`RSI ${NM[s]} ${TN[f?f[0]:tf]}: ${r==null?'—':r.v(1)}`}).join('\n');
 return ss.map(read).join('\n\n')}
-$('go').onclick=()=>{const v=$('q').value.trim();if(v){say(v,1);Promise.resolve(ask(v)).then(x=>say(x));$('q').value=''}};$('q').onkeydown=e=>e.key==='Enter'&&$('go').click();
+// ---- Chatbot AI: gõ câu hỏi bất kỳ → máy chủ gọi AI kèm số liệu đang hiển thị. Không có AI thì tự quay về trả lời theo từ khoá.
+let AIOK=null,AIBUSY=false;const HIST=[];
+function aiCtx(){const o=['Giờ: '+new Date().toLocaleString('vi-VN')+' (giờ Việt Nam)'];
+ for(const s of Object.keys(NM)){const p=P[s]||{},c=chgOf(s),sm=SM[s]||{};
+  o.push(`${NM[s]}: ${p.p?fmt(p.p)+' USD/oz':'chưa có giá'}${c?`, đổi ${c.c>=0?'+':''}${fmt(c.c)} (${c.c>=0?'+':''}${fmt(c.p)}%) so với đóng cửa trước ${fmt(c.v)}`:''}${p.src?' · nguồn '+p.src:''}`);
+  if(sm.dayL)o.push(`  Biên độ ngày ${fmt(sm.dayL)} - ${fmt(sm.dayH)}; 52 tuần ${fmt(sm.w52L)} - ${fmt(sm.w52H)}`);
+  if(sm.r)o.push('  Thay đổi: '+Object.entries(sm.r).filter(x=>x[1]!=null).map(x=>x[0]+' '+fmt(x[1])+'%').join(', '));
+  ['5m','1h','1d','1w'].forEach(k=>{const a=(ALL[s]||{})[k];if(a&&a.length>=30){const T=tech(a),r=rsi(a);o.push(`  Khung ${TN[k]}: RSI ${r==null?'—':fmt(r,1)}, tín hiệu tổng hợp ${T?T.t:'—'}`)}})}
+ const ra=P.XAU&&P.XAG&&P.XAU.p&&P.XAG.p?P.XAU.p/P.XAG.p:null;if(ra)o.push('Tỷ lệ vàng/bạc: '+fmt(ra));
+ if(P.fx)o.push('USD/VND: '+fmt(P.fx,0));
+ const v=vnCur();if(v&&v.items&&v.items.length)o.push('Giá vàng trong nước (PNJ), triệu đồng/lượng: '+v.items.map(x=>`${x.name} mua ${fmt(x.buy/1e6)} bán ${fmt(x.sell/1e6)}`).join('; '));
+ return o.join('\n')}
+async function askAI(v){if(AIBUSY)return;say(v,1);
+ if(AIOK===false||SRV==='static'){say(await ask(v));return}
+ AIBUSY=true;$('go').disabled=true;const th=document.createElement('div');th.className='b th';th.textContent='Đang trả lời…';$('chat').appendChild(th);$('chat').scrollTop=1e9;
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),35000);
+ try{const r=await fetch(BASE+'api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:v,ctx:aiCtx(),hist:HIST.slice(-6)}),signal:ac.signal}),j=await r.json().catch(()=>({}));th.remove();
+  if(r.ok&&j.a){AIOK=true;HIST.push({r:'u',t:v},{r:'a',t:j.a});say(j.a)}
+  else if(j.error==='nokey'||r.status===404||r.status===405){AIOK=false;say('Chatbot AI chưa bật (máy chủ chưa có khoá ANTHROPIC_API_KEY), tạm trả lời theo từ khoá:');say(await ask(v))}
+  else if(r.status===429)say(j.msg||'Bạn hỏi hơi nhanh, đợi vài giây rồi hỏi lại nhé.');
+  else{say('AI đang lỗi tạm thời, trả lời theo từ khoá:');say(await ask(v))}}
+ catch(e){th.remove();say('Không gọi được AI ('+(e.name==='AbortError'?'quá thời gian':'lỗi mạng')+'), trả lời theo từ khoá:');say(await ask(v))}
+ finally{clearTimeout(tm);AIBUSY=false;$('go').disabled=false;$('q').focus()}}
+$('go').onclick=()=>{const v=$('q').value.trim();if(v&&!AIBUSY){$('q').value='';askAI(v)}};$('q').onkeydown=e=>e.key==='Enter'&&$('go').click();
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{say(b.dataset.q,1);Promise.resolve(ask(b.dataset.q)).then(x=>say(x))});
 $('sp2').classList.add('on');$('sp2').onclick=()=>{speak=!speak;$('sp2').classList.toggle('on',speak);if(!speak)stopAll();else talk('Đã bật giọng đọc tiếng Việt.');voiceStat()};
 function toast(h,ms=9000){const t=$('toast');t.innerHTML=h;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,ms);t.onclick=()=>t.hidden=true}

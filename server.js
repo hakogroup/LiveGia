@@ -31,12 +31,12 @@ async function binCandles(s,tf,n){return Feed.candles(s,tf,n,{spot:spotNow(s)})}
 // Nếu cả hai đều lỗi thì mới dùng nến dựng từ tick của chính máy chủ.
 async function candles(s,tf,n=120){const fromTicks=()=>agg(ticks[s].map(x=>[x.t,x.p,x.p,x.p,x.p,1]),30);
  if(tf==='30s')return fromTicks().slice(-n);if(!YF[tf])throw 0;
- const order=INTRA.has(tf)?[binCandles,yahooCandles]:[yahooCandles,binCandles];let best=[],err;
+ const order=[yahooCandles]; // chỉ Yahoo XAUUSD=X / XAGUSD=X (giao ngay), không dùng futureslet best=[],err;
  for(const fn of order){try{const r=await fn(s,tf,n);if(r.length>=Math.min(n,60))return r;if(r.length>best.length)best=r}catch(e){err=e;console.log('nến',fn.name,s,tf,'lỗi:',e.message)}}
  if(best.length>=5)return best;const t=fromTicks().slice(-n);if(t.length)return t;if(best.length)return best;throw err||new Error('không có dữ liệu nến')}
 async function summary(s){let d,m;
  try{d=shiftRows(s,(await yahoo(s,'1d','5y')).rows);m=shiftRows(s,(await yahoo(s,'1mo','max')).rows);if(d.length<2)throw new Error('ít nến')}
- catch(e){return Feed.summaryFor(s,{spot:spotNow(s),prev:s==='XAU'?wgPrev():null})}
+ catch(e){throw e}
  const pv=s==='XAU'?wgPrev():null;return Feed.summary(d,m,(live[s]&&live[s].p)||d.at(-1)[4],pv)}
 const VN=require('./vn.js');if(process.env.PNJ_URL)VN.URLS.splice(0,VN.URLS.length,process.env.PNJ_URL);
 let vnData=null,vnErr=null,vnLast=0,vnSample=null;const vnHist=[];
@@ -56,51 +56,98 @@ const qSwiss=async s=>{const j=await(await fetch(SWISS.replace('{S}',s),{headers
  const sp=(j&&j[0]&&j[0].spreadProfilePrices)||[],m=sp.map(a=>(+a.bid+ +a.ask)/2).filter(x=>x>0);if(!m.length)throw new Error('không có báo giá');return m.reduce((a,b)=>a+b,0)/m.length};
 const qGoldApi=async s=>{const j=await(await fetch(GAPI.replace('{S}',s),{signal:AbortSignal.timeout(5000)})).json();if(!j||!(j.price>0))throw new Error('trống');return j.price};
 // Webgia.com (nguồn Kitco, giá spot XAU/USD): đọc con số $ ở ô "Giá vàng thế giới" trong HTML. Chỉ có vàng, không có bạc.
-const WEBGIA=process.env.WEBGIA_URL||'https://webgia.com/gia-vang/the-gioi/';let wg={p:null,prev:null,tTry:0,tOk:0,err:null};
-const qWebgia=async()=>{if(Date.now()-wg.tTry<10000){if(wg.p&&Date.now()-wg.tOk<60000)return wg.p;throw new Error(wg.err||'webgia chờ thử lại')}
+const WEBGIA=process.env.WEBGIA_URL||'https://webgia.com/gia-vang/the-gioi/';let wg={p:null,prev:null,tTry:0,tOk:0,err:null,hold:0};const WG_MS=+process.env.WEBGIA_MS||1000;
+const qWebgia=async()=>{if(Date.now()<wg.hold||Date.now()-wg.tTry<WG_MS){if(wg.p&&Date.now()-wg.tOk<60000)return wg.p;throw new Error(wg.err||'webgia chờ thử lại')}
  wg.tTry=Date.now();
  try{const r=await fetch(WEBGIA,{headers:{...UA,'Accept':'text/html'},signal:AbortSignal.timeout(6000)});if(!r.ok)throw new Error('HTTP '+r.status);
   const h=await r.text(),k=h.indexOf('Xem trực tiếp giá vàng thế giới'),seg=k>=0?h.slice(k,k+1200):h,re=/\$\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?)/g;
   for(const src of [seg,h])for(const m of src.matchAll(re)){const v=parseFloat(m[1].replace(/,/g,''));if(v>=1000&&v<=20000){const cm=src.slice(m.index+m[0].length,m.index+m[0].length+160).match(/([-+\u2212]\s*\d[\d,]*(?:\.\d+)?)/),c=cm?parseFloat(cm[1].replace(/[\s,]/g,'').replace('−','-')):null;
-   wg.prev=(c!=null&&!isNaN(c)&&Math.abs(c)<v*0.1)?+(v-c).toFixed(2):null;wg.p=v;wg.tOk=Date.now();wg.err=null;return v}}
+   wg.prev=(c!=null&&!isNaN(c)&&Math.abs(c)<v*0.1)?+(v-c).toFixed(2):null;wg.p=v;wg.tOk=Date.now();wg.err=null;wg.hold=0;return v}}
   throw new Error('không đọc được số $ trên webgia (trang có thể đã đổi hoặc tải giá bằng JS)')}
- catch(e){wg.err=e.message;throw e}};
+ catch(e){wg.err=e.message;wg.hold=Date.now()+10000;throw e}};
 const qYahoo=async s=>{const d=await yahoo(s,'1m','1d');if(!(d.last>0))throw new Error('trống');return d.last};
-// Lấy cả 3 nguồn, loại nguồn lệch xa số đông (>0,4% so với trung vị khi có ≥3 nguồn), chọn theo thứ tự ưu tiên
-async function poll(){for(const s of Object.keys(SYM)){
- const S=[['Swissquote',qSwiss],['gold-api.com',qGoldApi],['Yahoo Finance',qYahoo]];if(s==='XAU')S.unshift(['Webgia (Kitco)',qWebgia]);
- const R=await Promise.allSettled(S.map(x=>x[1](s))),ok=[];
- R.forEach((r,n)=>{if(r.status==='fulfilled')ok.push({src:S[n][0],p:r.value});else console.log(S[n][0]+' lỗi',s,r.reason&&r.reason.message)});
- if(!ok.length){try{const b=await Feed.price(s);ok.push({src:b.src,p:b.p})}catch(e){console.log('Binance giá lỗi',s,e.message)}}
- if(!ok.length)continue;
+// ===== Giá giao ngay: mỗi nguồn lưu riêng (SRCS). Vòng NHANH mỗi 1 giây: Webgia + Swissquote. Vòng CHẬM mỗi 5 giây: gold-api, Yahoo, Binance dự phòng.
+// Nguồn nào về trước thì chọn lại giá ngay và ĐẨY về trình duyệt (SSE /api/stream), không chờ nguồn chậm nhất như trước.
+const SRCS={XAU:{},XAG:{}},errT={},busy={},clients=new Set();
+const isSlow=n=>n==='gold-api.com'||n==='Yahoo Finance'||/^Binance/.test(n);
+function note(s,name,p,t){const o=SRCS[s][name],T=t||Date.now(),same=o&&o.p===p;SRCS[s][name]={p,t:T,c:same?o.c:T,n:(o?o.n:0)+(same?0:1)}}
+const logOnce=(k,e)=>{if(Date.now()-(errT[k]||0)>30000){errT[k]=Date.now();console.log(k+' lỗi:',e&&e.message||e)}};
+async function grab(s,name,fn){const k=s+name;if(busy[k])return;busy[k]=1;try{note(s,name,await fn(s));choose(s)}catch(e){logOnce(name+' '+s,e)}finally{busy[k]=0}}
+async function grabWg(){if(busy.wg)return;busy.wg=1;const b0=wg.tOk;try{await qWebgia();if(wg.tOk!==b0){note('XAU','Webgia (Kitco)',wg.p,wg.tOk);choose('XAU')}}catch(e){logOnce('Webgia (Kitco) XAU',e)}finally{busy.wg=0}}
+const pollFast=()=>{for(const s of Object.keys(SYM))grab(s,'Swissquote',qSwiss);grabWg()};
+function pollSlow(){for(const s of Object.keys(SYM)){grab(s,'gold-api.com',qGoldApi);grab(s,'Yahoo Finance',qYahoo);
+}}
+// Chọn giá: Webgia ưu tiên số 1 (bỏ nếu lệch >3% so với các nguồn còn lại); nguồn khác lệch >0,4% so với trung vị (khi có ≥3 nguồn) thì loại
+function choose(s){const now=Date.now(),ok=[];
+ for(const n in SRCS[s]){const o=SRCS[s][n];if(now-o.t<(isSlow(n)?90e3:15e3))ok.push({src:n,p:o.p,c:o.c,n:o.n})}
+ if(!ok.length)return;
  const wgx=ok.find(x=>x.src.startsWith('Webgia')),rest=ok.filter(x=>x!==wgx),ps=rest.map(x=>x.p).sort((a,b)=>a-b),med=ps.length?ps[Math.floor((ps.length-1)/2)]:wgx.p;
- // Webgia được ưu tiên số 1; chỉ bỏ khi lệch >3% so với các nguồn còn lại (phòng đọc nhầm số). Các nguồn khác giữ luật cũ (lệch >0,4% so với trung vị thì loại)
- const pick=(wgx&&(!rest.length||Math.abs(wgx.p/med-1)<0.03))?wgx:(rest.find(x=>rest.length<3||Math.abs(x.p/med-1)<0.004)||rest[0]||ok[0]);
- live[s]={p:pick.p,t:Date.now(),src:pick.src};
+ let pick=(wgx&&(!rest.length||Math.abs(wgx.p/med-1)<0.03))?wgx:(rest.find(x=>rest.length<3||Math.abs(x.p/med-1)<0.004)||rest[0]||ok[0]);
+ // Webgia đứng yên >30 giây trong khi Swissquote vẫn nhảy → Webgia chưa cập nhật, tạm dùng Swissquote
+ if(pick===wgx&&now-wgx.c>30e3){const q=rest.find(x=>x.src==='Swissquote'&&now-x.c<10e3);if(q)pick=q}
+ const prev=live[s];live[s]={p:pick.p,t:now,src:pick.src};
  if(s==='XAU'){const y=cache['XAU1m1d'],yl=y&&y.d.rows.length?y.d.rows.at(-1)[4]:null;
-  if(pick===wgx&&yl&&Math.abs(pick.p/yl-1)<0.03){off.XAU=pick.p-yl;offT.XAU=Date.now()}else if(pick!==wgx)off.XAU=0}liveAll[s]={t:Date.now(),chosen:pick.src,sources:ok,median:med};
- ticks[s].push({t:Math.floor(Date.now()/1000),p:pick.p});if(ticks[s].length>3000)ticks[s].shift()}}
+  if(pick===wgx&&yl&&Math.abs(pick.p/yl-1)<0.03){off.XAU=pick.p-yl;offT.XAU=now}else if(pick!==wgx)off.XAU=0}
+ liveAll[s]={t:now,chosen:pick.src,sources:ok,median:med};
+ const sec=Math.floor(now/1000),T=ticks[s],L=T[T.length-1];if(L&&L.t===sec)L.p=pick.p;else{T.push({t:sec,p:pick.p});if(T.length>9000)T.shift()}
+ if(!prev||prev.p!==pick.p||prev.src!==pick.src)bcast(s)}
+function bcast(s){if(!clients.size)return;const m='data: '+JSON.stringify({[s]:priceOf(s)})+'\n\n';for(const c of clients){try{c.write(m)}catch(e){clients.delete(c)}}}
 const COMBOS=[['1m','1d'],['1d','5y'],['1mo','max']],BASES=['1m','5m','1h','1d','1w','1M'];
 let warming=false;async function warm(){if(warming)return;warming=true;try{await usdvnd();
  for(const s of Object.keys(SYM)){for(const[i,r]of COMBOS){try{await yahoo(s,i,r)}catch(e){console.log('Yahoo lỗi',s,i,r,e.message)}}
-  await Promise.all(BASES.map(b=>Feed.base(s,b,{spot:spotNow(s)}).catch(e=>console.log('Binance lỗi',s,b,e.message))))}}finally{warming=false}}
-function pricesNow(){const o={};for(const s in SYM){const c=cache[s+'1m1d'];o[s]={...live[s],prev:(s==='XAU'&&wgPrev())||(c?c.d.prev+SH(s):null)}}const f=cache.fxVND;o.fx=f?f.d:null;o.vn=vnNow();return o}
+  }}finally{warming=false}}
+function priceOf(s){const c=cache[s+'1m1d'];return{...live[s],prev:(s==='XAU'&&wgPrev())||(c?c.d.prev+SH(s):null)}}
+function pricesNow(){const o={};for(const s in SYM)o[s]=priceOf(s);const f=cache.fxVND;o.fx=f?f.d:null;o.vn=vnNow();return o}
 let lastHit=Date.now();const KEEP=(+process.env.KEEP_HOURS||3)*3600e3;
 if(process.env.RENDER_EXTERNAL_URL)setInterval(()=>{if(Date.now()-lastHit<KEEP)fetch(process.env.RENDER_EXTERNAL_URL+'/api/health').catch(()=>{})},10*60*1000);
-const active=()=>Date.now()-lastHit<15*60e3;
-let slowT=0;setInterval(()=>{if(active()||Date.now()-slowT>30000){slowT=Date.now();poll()}},3000);poll();warm();pollVN();setInterval(()=>{if(active())pollVN()},60000);setInterval(()=>{if(active())warm()},50000);
+const active=()=>clients.size>0||Date.now()-lastHit<15*60e3;
+setInterval(()=>{if(clients.size){lastHit=Date.now();for(const c of clients){try{c.write(': ping\n\n')}catch(e){clients.delete(c)}}}},15000);
+let slowT=0,slowN=0;setInterval(()=>{if(active()){pollFast();if(++slowN%5===0)pollSlow()}else if(Date.now()-slowT>30000){slowT=Date.now();pollFast();pollSlow()}},1000);pollFast();pollSlow();warm();pollVN();setInterval(()=>{if(active())pollVN()},60000);setInterval(()=>{if(active())warm()},50000);
+
+const CHAT_KEY=process.env.ANTHROPIC_API_KEY||'',CHAT_MODEL=process.env.CHAT_MODEL||'claude-haiku-5-5',CHAT_URL=process.env.CHAT_URL||'https://api.anthropic.com/v1/messages',CHAT_HOUR=+process.env.CHAT_MAX_PER_HOUR||300;
+const chatHits={},chatAll=[];
+const SYSP='Bạn là trợ lý AI tích hợp trong trang web theo dõi giá vàng, bạc trực tuyến. Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu (thường dưới 150 từ), chỉ dùng văn bản thuần: không dùng markdown, không dùng dấu * hay #.\n'+
+'Khối "DỮ LIỆU HIỆN TẠI" là số liệu thật vừa lấy từ trang: giá giao ngay thế giới XAU/USD và XAG/USD (đơn vị USD mỗi troy ounce), giá vàng trong nước PNJ/SJC (triệu đồng một lượng), tỷ giá USD/VND và các chỉ báo kỹ thuật. Khi trả lời về giá hay tín hiệu, dùng đúng các số đó; không tự bịa và không dùng số nhớ từ trước. Nếu thiếu số liệu thì nói rõ là chưa có.\n'+
+'Bạn có thể giải thích khái niệm (RSI, MACD, Bollinger, giá giao ngay và hợp đồng tương lai, lượng, chỉ, ounce, chênh lệch giá trong nước và thế giới), phân tích xu hướng dựa trên số liệu được cung cấp, so sánh vàng với bạc, quy đổi đơn vị (1 lượng = 37,5 gam; 1 troy ounce = 31,1035 gam; 1 lượng ≈ 1,2057 troy ounce).\n'+
+'Đây chỉ là công cụ tham khảo: không cam kết lợi nhuận. Khi được hỏi nên mua hay bán, đưa nhận định kỹ thuật kèm rủi ro và gợi ý quản lý vốn (cắt lỗ, tỷ lệ vốn), nhắc ngắn gọn rằng đây không phải lời khuyên đầu tư. Chỉ trả lời các chủ đề về vàng, bạc, thị trường, đầu tư cơ bản hoặc cách dùng trang này; câu hỏi ngoài lề thì từ chối lịch sự và mời hỏi lại về vàng bạc.';
+const sendC=(r,c,o)=>{r.writeHead(c,{'Content-Type':'application/json','Access-Control-Allow-Origin':'*'});r.end(JSON.stringify(o))};
+const readBody=q=>new Promise((ok,no)=>{let b='';q.on('data',c=>{b+=c;if(b.length>40000){no(new Error('quá lớn'));q.destroy()}});q.on('end',()=>ok(b));q.on('error',no)});
+async function chatRoute(q,r){
+ if(!CHAT_KEY)return sendC(r,503,{error:'nokey'});
+ const ip=String(q.headers['x-forwarded-for']||q.socket.remoteAddress||'').split(',')[0].trim(),now=Date.now();
+ if(Object.keys(chatHits).length>2000)for(const k in chatHits)if(!chatHits[k].length||now-chatHits[k][chatHits[k].length-1]>60e3)delete chatHits[k];
+ const h=(chatHits[ip]=(chatHits[ip]||[]).filter(t=>now-t<60e3));
+ if(h.length>=8)return sendC(r,429,{error:'rate',msg:'Bạn hỏi hơi nhanh, đợi vài giây rồi hỏi tiếp nhé.'});
+ while(chatAll.length&&now-chatAll[0]>3600e3)chatAll.shift();
+ if(chatAll.length>=CHAT_HOUR)return sendC(r,429,{error:'rate',msg:'Chatbot đã hết lượt trong giờ này, thử lại sau ít phút.'});
+ let j;try{j=JSON.parse(await readBody(q)||'{}')}catch(e){return sendC(r,400,{error:'body'})}
+ const qq=String(j.q||'').trim().slice(0,600),cx=String(j.ctx||'').slice(0,6000);if(!qq)return sendC(r,400,{error:'empty'});
+ h.push(now);chatAll.push(now);
+ const M=[];for(const m of Array.isArray(j.hist)?j.hist.slice(-6):[]){const role=m&&m.r==='a'?'assistant':'user',t=String(m&&m.t||'').slice(0,900);if(!t)continue;if(!M.length&&role!=='user')continue;if(M.length&&M[M.length-1].role===role)M[M.length-1].content+='\n'+t;else M.push({role,content:t})}
+ const cur='DỮ LIỆU HIỆN TẠI (lấy lúc '+new Date().toISOString()+'):\n'+cx+'\n\nCÂU HỎI: '+qq;
+ if(M.length&&M[M.length-1].role==='user')M[M.length-1].content+='\n\n'+cur;else M.push({role:'user',content:cur});
+ try{const a=await fetch(CHAT_URL,{method:'POST',headers:{'content-type':'application/json','x-api-key':CHAT_KEY,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:CHAT_MODEL,max_tokens:700,system:SYSP,messages:M}),signal:AbortSignal.timeout(30000)});
+  const d=await a.json().catch(()=>({}));if(!a.ok)throw new Error((d&&d.error&&d.error.message)||('HTTP '+a.status));
+  const text=(d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();return sendC(r,200,{a:text||'(AI không trả về nội dung)'})}
+ catch(e){console.log('Chat lỗi',e.message);return sendC(r,502,{error:'upstream'})}}
 const ttsCache=new Map();
 const send=(r,o,t='application/json')=>{r.writeHead(200,{'Content-Type':t,'Access-Control-Allow-Origin':'*'});r.end(typeof o==='string'?o:JSON.stringify(o))};
 http.createServer(async(q,r)=>{const u=new URL(q.url,'http://x');try{
+ if(q.method==='OPTIONS'){r.writeHead(204,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type','Access-Control-Max-Age':'86400'});return r.end()}
  if(u.pathname==='/api/health')return send(r,{ok:true,ready:!!(live.XAU&&live.XAU.p),t:Date.now()});
- if(u.pathname==='/'||u.pathname.startsWith('/api/')){if(!active()){poll();warm();pollVN()}lastHit=Date.now()}
+ if(u.pathname==='/'||u.pathname.startsWith('/api/')){if(!active()){pollFast();pollSlow();warm();pollVN()}lastHit=Date.now()}
+ if(u.pathname==='/api/stream'){r.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no','Access-Control-Allow-Origin':'*'});
+  try{q.socket.setNoDelay(true);q.socket.setTimeout(0)}catch(e){}
+  r.write('retry: 2000\n\n');for(const s in SYM)if(live[s])r.write('data: '+JSON.stringify({[s]:priceOf(s)})+'\n\n');
+  clients.add(r);q.on('close',()=>clients.delete(r));return}
+ if(u.pathname==='/api/chat'&&q.method==='POST')return chatRoute(q,r);
  if(u.pathname==='/api/price')return send(r,pricesNow());
  if(u.pathname==='/api/vn')return send(r,vnNow());
  if(u.pathname==='/api/tts'){const q=(u.searchParams.get('q')||'').slice(0,200);if(!q){r.writeHead(400);return r.end()}
   let a=ttsCache.get(q);if(!a){const x=await fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q='+encodeURIComponent(q),{headers:{'User-Agent':UA['User-Agent'],'Referer':'https://translate.google.com/'},signal:AbortSignal.timeout(8000)});
    if(!x.ok)throw new Error('tts HTTP '+x.status);a=Buffer.from(await x.arrayBuffer());ttsCache.set(q,a);if(ttsCache.size>200)ttsCache.delete(ttsCache.keys().next().value)}
   r.writeHead(200,{'Content-Type':'audio/mpeg','Cache-Control':'public, max-age=86400','Access-Control-Allow-Origin':'*'});return r.end(a)}
- if(u.pathname==='/api/spot-debug')return send(r,{symbols:SYM,live:liveAll,usdvnd:cache.fxVND?cache.fxVND.d:null});
+ if(u.pathname==='/api/spot-debug'){const now=Date.now(),d={};for(const s in SRCS){d[s]={};for(const n in SRCS[s]){const o=SRCS[s][n];d[s][n]={p:o.p,tuoi_giay:+((now-o.t)/1e3).toFixed(1),doi_gia_cach_day_giay:+((now-o.c)/1e3).toFixed(1),so_lan_doi_gia:o.n}}}return send(r,{symbols:SYM,live:liveAll,nguon:d,nguoi_xem_sse:clients.size,usdvnd:cache.fxVND?cache.fxVND.d:null})}
  if(u.pathname==='/api/vn-hist')return send(r,{h:vnHist});
  if(u.pathname==='/api/vn-debug')return send(r,{err:vnErr,age:vnData?Date.now()-vnData.t:null,urls:VN.URLS,parsed:vnData&&vnData.items,rawSample:vnSample});
  if(u.pathname==='/api/boot'){const s=u.searchParams.get('s')||'XAU',tf=u.searchParams.get('tf')||'5m',n=Math.min(600,+u.searchParams.get('n')||100);
