@@ -95,12 +95,14 @@ function tvStart(){if(!WSK||process.env.TV_OFF){tv.err='thiếu thư viện ws: 
  ws.addEventListener('close',retry);ws.addEventListener('error',e=>{tv.err=(e&&e.message)||'lỗi kết nối';retry()});
  const wd=setInterval(()=>{if(dead){clearInterval(wd);return}if(Date.now()-last>20000)retry()},5000)}
 const tvLive=()=>tv.on&&Date.now()-tv.t<8000;
-const pollFast=()=>{for(const s of Object.keys(SYM))grab(s,'Swissquote',qSwiss);if(!tvLive())grabWg()};
-function pollSlow(){for(const s of Object.keys(SYM)){grab(s,'gold-api.com',qGoldApi);grab(s,'Yahoo Finance',qYahoo);
+const pollFast=()=>{if(TV_ONLY)return;for(const s of Object.keys(SYM))grab(s,'Swissquote',qSwiss);if(!tvLive())grabWg()};
+function pollSlow(){if(TV_ONLY)return;for(const s of Object.keys(SYM)){grab(s,'gold-api.com',qGoldApi);grab(s,'Yahoo Finance',qYahoo);
 }}
 // Chọn giá: Webgia ưu tiên số 1 (bỏ nếu lệch >3% so với các nguồn còn lại); nguồn khác lệch >0,4% so với trung vị (khi có ≥3 nguồn) thì loại
+// CHỈ DÙNG TradingView FX_IDC (giống Webgia). Muốn bật lại các nguồn phụ: đặt biến môi trường ANY_SRC=1
+const TV_ONLY=!process.env.ANY_SRC;
 function choose(s){const now=Date.now(),ok=[];
- for(const n in SRCS[s]){const o=SRCS[s][n];if(now-o.t<(/^TradingView/.test(n)?6e3:isSlow(n)?90e3:15e3))ok.push({src:n,p:o.p,c:o.c,n:o.n})}
+ for(const n in SRCS[s]){if(TV_ONLY&&!/^TradingView/.test(n))continue;const o=SRCS[s][n];if(now-o.t<(/^TradingView/.test(n)?6e3:isSlow(n)?90e3:15e3))ok.push({src:n,p:o.p,c:o.c,n:o.n})}
  if(!ok.length)return;
  const wgx=ok.find(x=>x.src.startsWith('TradingView'))||ok.find(x=>x.src.startsWith('Webgia')),rest=ok.filter(x=>x!==wgx),ps=rest.map(x=>x.p).sort((a,b)=>a-b),med=ps.length?ps[Math.floor((ps.length-1)/2)]:wgx.p;
  const dev=(a,b)=>Math.abs(a/b-1),L0=live[s],fresh=L0&&now-L0.t<60e3;

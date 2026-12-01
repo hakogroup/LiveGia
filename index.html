@@ -130,14 +130,21 @@ const tickCandles=(k,n)=>Feed.agg(TK[k].map(x=>[x.t,x.p,x.p,x.p,x.p,1]),30).slic
 let dpT=0,dpBusy=false,fxT=0,WSC=null,dq=0,lastFull=0;
 const isBin=k=>/^Binance/.test((P[k]&&P[k].src)||'');
 // Giá do máy chủ (TradingView) trả về lần cuối + độ lệch của nguồn trực tiếp so với nó, để khi chuyển nguồn giá KHÔNG nhảy
-const LS={},DO={};
+const LS={},DO={},GD={};let SSEt=0;
+// Bộ lọc cú nhảy dùng chung cho mọi nguồn: giá lệch >0,35% so với giá vừa nhận chỉ được nhận khi giữ nguyên ≥3 giây qua ≥2 lần đọc
+function acc(k,p){const n=Date.now(),g=GD[k]||(GD[k]={p:0,t:0,j:null});
+ if(!(g.p>0)||n-g.t>30e3||Math.abs(p/g.p-1)<=0.0035){g.p=p;g.t=n;g.j=null;return true}
+ const j=g.j;
+ if(j&&Math.abs(p/j.p-1)<0.0015){j.n++;if(n-j.t>=3000&&j.n>=2){g.p=p;g.t=n;g.j=null;return true}return false}
+ g.j={p,t:n,n:1};return false}
 function noteSrv(k,p){if(p>0){LS[k]={p,at:Date.now()};delete DO[k]}}
-async function priceDirect(only){if(dpBusy||Date.now()-dpT<1500)return !!(P.XAU&&P.XAU.p>0);dpBusy=true;
+async function priceDirect(only){if(SRV!=='static')return !!(P.XAU&&P.XAU.p>0); // có máy chủ: chỉ nhận giá TradingView từ máy chủ, không tự lấy nguồn khác
+  if(SSEt&&Date.now()-SSEt<20000)return !!(P.XAU&&P.XAU.p>0);if(dpBusy||Date.now()-dpT<1500)return !!(P.XAU&&P.XAU.p>0);dpBusy=true;
  try{const ks=only||Object.keys(NM),r=await Promise.all(ks.map(k=>Feed.price(k).catch(()=>null)));if(!r.some(Boolean))return false;
   ks.forEach((k,i)=>{const x=r[i];if(!x)return;
     if(DO[k]===undefined){const ls=LS[k];DO[k]=(ls&&Date.now()-ls.at<10*60e3&&Math.abs(ls.p/x.p-1)<0.01)?ls.p-x.p:0}
     const px=x.p+DO[k];
-    if(P[k]&&P[k].p>0&&Date.now()-(P[k].t||0)<60e3&&Math.abs(px/P[k].p-1)>0.004)return; // bỏ qua cú nhảy bất thường (>0,4%)
+    if(!acc(k,px))return; // bỏ qua cú nhảy bất thường
     if(P[k]&&P[k].p!=null)PV[k]=P[k].p;P[k]=Object.assign({},P[k],{p:px,t:x.t,src:x.src+' (trực tiếp)',prev:(SM[k]&&SM[k].prev)||(P[k]&&P[k].prev)||null})});
   dpT=Date.now();return true}finally{dpBusy=false}}
 // ---- Kênh trực tiếp Binance: giá nhảy theo TỪNG LỆNH khớp, nến đang chạy cập nhật tức thì
@@ -151,7 +158,7 @@ function wsKline(s,iv,k){if(SRV==='ok'||s!==sym)return;const f=Feed.TF[tf];if(!f
 const wsIv=()=>{if(SRV==='ok')return null;const f=Feed.TF[tf];return f&&!f.a?f.b:null};
 // ---- Kênh đẩy giá từ máy chủ (SSE): máy chủ quét nguồn mỗi 1 giây, có giá mới là đẩy về ngay, không chờ trình duyệt hỏi
 let ES=null;
-function srvTick(s,x){if(!(x&&x.p>0))return;noteSrv(s,x.p);const q=P[s]||(P[s]={});if(q.p!=null&&q.p!==x.p)PV[s]=q.p;const{prev,...r}=x;Object.assign(q,r);if(prev)q.prev=prev;fresh=true;pushTick(s,x.p);$('wake').hidden=true;scheduleDraw()}
+function srvTick(s,x){if(!(x&&x.p>0))return;SSEt=Date.now();if(!acc(s,x.p))return;noteSrv(s,x.p);const q=P[s]||(P[s]={});if(q.p!=null&&q.p!==x.p)PV[s]=q.p;const{prev,...r}=x;Object.assign(q,r);if(prev)q.prev=prev;fresh=true;pushTick(s,x.p);$('wake').hidden=true;scheduleDraw()}
 function startES(){if(ES||SRV==='static'||typeof EventSource==='undefined')return;
  try{ES=new EventSource(BASE+'api/stream');ES.onmessage=e=>{try{const m=JSON.parse(e.data);for(const k in m)if(NM[k])srvTick(k,m[k])}catch(_){}}}catch(e){ES=null}}
 function ensureStream(){if(SRV==='ok'){startES();if(WSC){WSC.close();WSC=null}return}
@@ -172,7 +179,8 @@ async function loadSum(){for(const s in NM){let x=null;try{x=await S('/api/summa
  if(!(x&&x.r&&x.prev)){try{x=await Feed.summaryFor(s,{spot:P[s]&&P[s].p,native:isBin(s)})}catch(e){}}if(x)SM[s]=x}draw()}
 async function price(){let ok=false;
  try{const n=await S('/api/price');if(n&&((n.XAU&&n.XAU.p)||(n.XAG&&n.XAG.p))){for(const k in NM)if(P[k]&&P[k].p!=null)PV[k]=P[k].p;const old=P;P=n;
-   for(const k in NM)if(!(P[k]&&P[k].p>0)&&old[k])P[k]=old[k];if(!P.fx&&old.fx)P.fx=old.fx;if(P.vn&&P.vn.age!=null)P.vn.t=Date.now()-P.vn.age;for(const k in NM)if(P[k]&&P[k].p>0)noteSrv(k,P[k].p);ok=true}}catch(e){}
+   for(const k in NM)if(!(P[k]&&P[k].p>0)&&old[k])P[k]=old[k];
+    for(const k in NM)if(P[k]&&P[k].p>0&&old[k]&&old[k].p>0&&!acc(k,P[k].p))P[k]=Object.assign({},P[k],{p:old[k].p,t:old[k].t});if(!P.fx&&old.fx)P.fx=old.fx;if(P.vn&&P.vn.age!=null)P.vn.t=Date.now()-P.vn.age;for(const k in NM)if(P[k]&&P[k].p>0)noteSrv(k,P[k].p);ok=true}}catch(e){}
  ensureStream();
  if(!ok){const ws=WSC&&WSC.alive(),old=Object.keys(NM).filter(k=>!(P[k]&&P[k].p>0&&Date.now()-P[k].t<8000));
   if(!ws)ok=await priceDirect();else{ok=true;if(old.length)await priceDirect(old)}}
